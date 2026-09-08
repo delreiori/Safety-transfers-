@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Luxury — Transporte Executivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700;800&family=Montserrat:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&display=swap" rel="stylesheet">
+<script type="module" src="model-viewer.min.js"></script>
+<style>
+  :root{
+    --gold:#d9a441;
+    --gold-light:#f4d58d;
+    --gold-deep:#a9772a;
+    --black:#0a0a0a;
+    --text-mute:#cfcfcf;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:'Montserrat','Segoe UI',Helvetica,Arial,sans-serif;
+    background:var(--black);
+    color:#fff;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  /* ---------- NAVBAR ---------- */
+  header{
+    position:fixed;
+    top:0;left:0;width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:26px 50px;
+    z-index:50;
+    transition:background .4s ease, padding .4s ease;
+  }
+  header.scrolled{
+    background:rgba(8,8,8,.85);
+    backdrop-filter:blur(12px);
+    padding:18px 50px;
+    border-bottom:1px solid rgba(217,164,65,.15);
+  }
+  nav.left, nav.right{
+    display:flex;
+    align-items:center;
+    gap:42px;
+  }
+  nav a{
+    text-decoration:none;
+    color:#fff;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:1.8px;
+    text-transform:uppercase;
+    position:relative;
+    padding-bottom:6px;
+    transition:color .3s;
+  }
+  nav a:hover{color:var(--gold-light);}
+  nav a.active{color:var(--gold);}
+  nav a.active::after{
+    content:"";
+    position:absolute;
+    left:0;bottom:0;
+    width:26px;height:2px;
+    background:var(--gold);
+  }
+  .btn-reserve{
+    border:1px solid var(--gold);
+    color:var(--gold);
+    padding:14px 28px;
+    border-radius:30px;
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:1.5px;
+    text-transform:uppercase;
+    text-decoration:none;
+    transition:all .35s ease;
+    white-space:nowrap;
+  }
+  .btn-reserve:hover{
+    background:var(--gold);
+    color:#0a0a0a;
+    box-shadow:0 0 25px rgba(217,164,65,.5);
+  }
+
+  /* ---------- CENA / ZOOM SCROLL ---------- */
+  .scene{
+    /* STACKING só na 1ª seção: fica presa e a capa 2 sobe cobrindo (sem z-index -> a capa 2, mais adiante no DOM, pinta por cima) */
+    position:sticky;
+    top:0;
+    height:100vh;
+    background:var(--black);
+  }
+  .scene-sticky{
+    position:sticky;
+    top:0;
+    height:100vh;
+    overflow:hidden;
+  }
+  .logo-zoom{
+    will-change:transform;
+    transform-origin:center center;
+  }
+  /* ====== ÁREA DOS CARROS: fundo BRANCO, letras DOURADAS ====== */
+  /* DESTINO que surge de dentro da chama (1º carro) */
+  .reveal{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    opacity:0;
+    background:radial-gradient(circle at 45% 55%, #ffffff 0%, #f4f1ea 75%);
+  }
+  .reveal-grid{
+    width:100%;
+    max-width:1000px;
+    display:flex;
+    flex-direction:column;         /* carro em cima, descrição embaixo (no piso) */
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    padding:0 24px;
+    text-align:center;
+  }
+
+  /* ---- palco do carro (3D) ---- */
+  .car-stage{
+    width:100%;
+    position:relative;
+    height:400px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  /* sombra de contato sob o carro (marca o piso) */
+  .car-stage::before{
+    content:"";
+    position:absolute;left:50%;bottom:8%;transform:translateX(-50%);
+    width:min(560px,70vw);height:60px;border-radius:50%;
+    background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.5), transparent 70%);
+    filter:blur(14px);
+    z-index:0;
+  }
+  /* círculo removido (estilo showroom) */
+  .ring{display:none !important;}
+  /* visualizador 3D — carro centralizado no piso + reflexo no chão */
+  .car3d{
+    position:relative;z-index:2;
+    width:min(760px,90vw);height:380px;margin:0 auto;
+    background:transparent;--poster-color:transparent;outline:none;
+    -webkit-box-reflect:below -30px linear-gradient(transparent 58%, rgba(0,0,0,.32) 100%);
+  }
+  .poster-car{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:transparent;}
+  .poster-car img{max-width:78%;max-height:78%;object-fit:contain;filter:drop-shadow(0 20px 20px rgba(0,0,0,.35));}
+  .spin-hint{
+    position:absolute;z-index:4;bottom:8px;left:50%;transform:translateX(-50%);
+    font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold-deep);
+    display:flex;align-items:center;gap:8px;opacity:.75;
+  }
+  .spin-hint span{color:var(--gold);font-size:15px;animation:nudge 2s ease-in-out infinite;}
+  @keyframes nudge{0%,100%{transform:translateX(-3px);}50%{transform:translateX(3px);}}
+
+  /* rastro dourado do mouse */
+  #trail{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;}
+
+  /* dica de clique no carro */
+  .car3d{cursor:pointer;}
+
+  /* Mercedes por FOTO de estúdio — preenche tudo (full-bleed) */
+  .car-stage-photo::before{display:none;}     /* a foto já tem sombra/reflexo */
+  .car-stage-photo .spin-hint{display:none;}  /* não gira, sem "arraste" */
+  .reveal-grid:has(.car-stage-photo){max-width:none;padding:0;height:100vh;position:relative;justify-content:flex-end;gap:0;}
+  .car-stage-photo{position:absolute;inset:0;width:100%;height:100%;}
+  .car-photo,.car-video{width:100%;height:100%;object-fit:cover;display:block;}
+  .car-video{filter:brightness(.68) saturate(1.05);}   /* vídeo mais escuro (clima premium) */
+  /* fades de topo/base + escurecido inferior por cima da foto (transição suave + legibilidade) */
+  .reveal-grid:has(.car-stage-photo)::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:
+      radial-gradient(640px 460px at 100% 100%, #000 0%, #000 46%, transparent 86%),   /* canto dir.: cobre a marca d'água */
+      radial-gradient(640px 460px at 0% 100%, #000 0%, #000 46%, transparent 86%),     /* canto esq.: simétrico */
+      radial-gradient(132% 120% at 50% 48%, transparent 44%, rgba(0,0,0,.92) 100%),     /* vinheta: escurece todas as bordas */
+      linear-gradient(180deg,#000 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 55%,rgba(0,0,0,.6) 84%,#000 100%);}
+  .reveal-grid:has(.car-stage-photo) .caption{position:relative;z-index:2;margin:0 auto 7vh;}
+
+  /* INTERIOR IMERSIVO */
+  .interior{
+    position:fixed;inset:0;z-index:10001;background:#0a0a0a;
+    opacity:0;pointer-events:none;transition:opacity .55s ease;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .interior.open{opacity:1;pointer-events:auto;}
+  .interior-view{width:100%;height:100%;background:#0a0a0a;--poster-color:transparent;outline:none;cursor:grab;}
+  .interior-view:active{cursor:grabbing;}
+  .interior-fallback{
+    position:absolute;text-align:center;max-width:440px;padding:0 24px;
+    color:var(--gold-light);font-size:17px;line-height:1.8;letter-spacing:.3px;
+  }
+  .interior-fallback code{color:var(--gold);background:rgba(217,164,65,.12);padding:2px 7px;border-radius:5px;font-size:14px;}
+  .interior-fallback b{color:#fff;}
+  .interior-close{
+    position:absolute;top:24px;right:28px;z-index:3;
+    background:rgba(0,0,0,.45);border:1px solid rgba(217,164,65,.5);color:var(--gold);
+    padding:10px 20px;border-radius:30px;font-size:12px;font-weight:700;letter-spacing:2px;
+    cursor:pointer;backdrop-filter:blur(6px);transition:all .25s ease;
+  }
+  .interior-close:hover{background:var(--gold);color:#0a0a0a;border-color:var(--gold);}
+  .interior-hint{
+    position:absolute;bottom:24px;left:50%;transform:translateX(-50%);
+    color:var(--text-mute);font-size:11px;letter-spacing:2px;text-transform:uppercase;opacity:.7;
+  }
+
+  /* ---- descrição centralizada, sobre o piso escuro ---- */
+  .caption{width:100%;max-width:720px;margin:4px auto 0;text-align:center;}
+  .caption .eyebrow{color:var(--gold);font-size:12px;letter-spacing:4px;text-transform:uppercase;margin-bottom:10px;}
+  .caption .cap-title{
+    font-family:'Playfair Display',Georgia,serif;
+    font-size:clamp(30px,4vw,44px);font-weight:700;line-height:1.05;margin-bottom:6px;
+    background:linear-gradient(90deg,#fff 0%,#f4d58d 55%,#d9a441 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .caption .cap-model{font-size:13px;letter-spacing:5px;color:var(--gold);text-transform:uppercase;margin-bottom:18px;}
+  .caption .cap-text{color:#e6dcc4;font-size:15px;line-height:1.75;max-width:600px;margin:0 auto 24px;}
+  .specs{list-style:none;display:flex;justify-content:center;gap:0;max-width:640px;margin:0 auto;}
+  .specs li{flex:1;text-align:center;padding:4px 16px;border-left:1px solid rgba(217,164,65,.28);}
+  .specs li:first-child{border-left:none;}
+  .specs .spec-val{font-size:24px;font-weight:800;color:var(--gold-light);font-variant-numeric:tabular-nums;}
+  .specs .spec-lbl{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#c9b485;margin-top:4px;}
+  .model-credit{margin-top:22px;font-size:10px;letter-spacing:.5px;color:rgba(255,255,255,.32);}
+  .model-credit a{color:var(--gold);text-decoration:none;}
+  @media(max-width:640px){ .specs{flex-wrap:wrap;gap:14px 0;} .specs li{flex:0 0 50%;border-left:none;} }
+
+  /* ====== CARROSSEL DE CARROS ====== */
+  .carousel{position:relative;width:100%;overflow:hidden;}
+  .car-track{display:flex;transition:transform .9s cubic-bezier(.65,0,.35,1);will-change:transform;}
+  .car-slide{min-width:100%;flex:0 0 100%;display:flex;justify-content:center;align-items:center;}
+  /* setas */
+  .car-arrow{
+    position:absolute;top:50%;transform:translateY(-50%);z-index:20;
+    width:52px;height:52px;border-radius:50%;
+    border:1px solid rgba(217,164,65,.5);background:rgba(255,255,255,.6);backdrop-filter:blur(4px);
+    color:var(--gold-deep);font-size:26px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    transition:all .25s ease;
+  }
+  .car-arrow:hover{background:var(--gold);color:#fff;border-color:var(--gold);box-shadow:0 0 20px rgba(217,164,65,.4);}
+  .car-arrow.prev{left:26px;}
+  .car-arrow.next{right:26px;}
+  /* bolinhas */
+  .car-dots{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);z-index:20;display:flex;gap:10px;}
+  .car-dots button{
+    width:9px;height:9px;border-radius:50%;border:none;padding:0;cursor:pointer;
+    background:rgba(169,119,42,.35);transition:all .3s ease;
+  }
+  .car-dots button.active{background:var(--gold-deep);width:26px;border-radius:5px;}
+  .model-credit a:hover{color:var(--gold);}
+  @media(max-width:900px){
+    .car-arrow{width:42px;height:42px;font-size:22px;}
+    .car-arrow.prev{left:10px;} .car-arrow.next{right:10px;}
+  }
+
+  @media(max-width:900px){
+    .reveal-grid{flex-direction:column;padding:80px 24px 40px;gap:10px;}
+    .car-stage{height:360px;}
+    .ring-static{width:300px;height:300px;}
+    .car3d{width:340px;height:320px;}
+    .car-stage::before{width:300px;height:300px;}
+    .caption{text-align:center;padding:0;}
+    .caption .cap-text,.specs{margin-left:auto;margin-right:auto;}
+  }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#000;                 /* ENTRADA: fundo puro preto */
+  }
+  /* ===== PRELOADER (intro datilografada) ===== */
+  #preloader{position:fixed;inset:0;z-index:9999;background:#000;display:flex;align-items:center;justify-content:center;
+    transition:opacity .6s ease, visibility .6s ease;}
+  #preloader.done{opacity:0;visibility:hidden;pointer-events:none;}
+  .pl-text{font-family:'Space Grotesk','Montserrat',system-ui,sans-serif;font-weight:700;
+    font-size:clamp(26px,5.6vw,66px);line-height:1.18;color:#fff;text-align:center;letter-spacing:-.5px;
+    padding:0 26px;max-width:1120px;}
+  .pl-text .accent{color:var(--gold);font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:700;}
+  .pl-caret{display:inline-block;width:.5ch;height:1em;vertical-align:-.12em;background:var(--gold);margin-left:3px;animation:plBlink 1s steps(1) infinite;}
+  @keyframes plBlink{50%{opacity:0}}
+  .pl-skip{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);color:var(--gold);
+    font-family:'Space Grotesk',system-ui,sans-serif;font-size:11px;letter-spacing:3px;text-transform:uppercase;
+    opacity:0;animation:plSkipIn .8s ease 1.4s forwards;cursor:pointer;}
+  @keyframes plSkipIn{to{opacity:.7}}
+  @media(prefers-reduced-motion:reduce){ #preloader{display:none;} }
+
+  /* entrada da logo/menu só roda depois do preloader (body.loaded) */
+  body:not(.loaded) .intro-logo-img,
+  body:not(.loaded) .intro-title,
+  body:not(.loaded) .intro-tag,
+  body:not(.loaded) .mainnav{animation-play-state:paused;}
+
+  /* ===== ENTRADA · logo sobe de baixo + "Safety Transfers" surge depois ===== */
+  .intro{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+  .intro-logo{perspective:1000px;}
+  .intro-logo-img{width:clamp(180px,26vw,340px);height:auto;display:block;
+    filter:drop-shadow(0 0 40px rgba(217,164,65,.45));
+    opacity:0;transform:translateY(70vh);
+    animation:introRise 1.5s cubic-bezier(.16,.9,.3,1) .25s forwards, logoFloat 7s ease-in-out 2s infinite;}
+  @keyframes introRise{ from{opacity:0;transform:translateY(70vh)} 60%{opacity:1} to{opacity:1;transform:translateY(0)} }
+  @keyframes logoFloat{ 0%,100%{filter:drop-shadow(0 0 40px rgba(217,164,65,.45))} 50%{filter:drop-shadow(0 0 60px rgba(217,164,65,.7))} }
+  .intro-title{font-family:'Playfair Display',Georgia,serif;font-weight:700;
+    font-size:clamp(34px,6vw,74px);line-height:1.05;letter-spacing:.5px;margin-top:26px;
+    background:linear-gradient(90deg,#fff 20%,var(--gold-light));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    opacity:0;transform:translateY(24px);animation:introFade 1s ease 1.5s forwards;}
+  .intro-tag{margin-top:16px;font-size:clamp(12px,1.3vw,15px);letter-spacing:5px;text-transform:uppercase;color:var(--gold);
+    opacity:0;transform:translateY(18px);animation:introFade 1s ease 1.85s forwards;}
+  @keyframes introFade{ to{opacity:1;transform:translateY(0)} }
+  @media(prefers-reduced-motion:reduce){
+    .intro-logo-img,.intro-title,.intro-tag{animation:none;opacity:1;transform:none;}
+  }
+
+  /* ===== MENU (nav) fixo na tela principal ===== */
+  /* menu: pílula GLASS fixa e centralizada no topo */
+  .mainnav{position:fixed;top:22px;left:50%;transform:translateX(-50%);z-index:60;
+    width:max-content;max-width:calc(100vw - 32px);
+    display:flex;align-items:center;gap:0;padding:9px 14px;border-radius:999px;
+    opacity:0;animation:navFade 1s ease 2.2s forwards;
+    background:rgba(18,18,24,.34);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);
+    border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 44px rgba(0,0,0,.4);
+    transition:background .4s ease, box-shadow .4s ease;}
+  @keyframes navFade{from{opacity:0}to{opacity:1}}
+  .mainnav.scrolled{background:rgba(10,10,14,.6);box-shadow:0 16px 52px rgba(0,0,0,.55);}
+  .nav-brand{display:flex;align-items:center;gap:12px;text-decoration:none;}
+  .nav-brand img{width:38px;height:38px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(217,164,65,.5));}
+  .nav-brand span{font-family:'Playfair Display',Georgia,serif;font-size:19px;font-weight:700;color:#fff;letter-spacing:.3px;}
+  .nav-links{display:flex;align-items:center;gap:24px;}
+  .nav-links a{color:#e7e7ee;font-size:12.5px;font-weight:500;letter-spacing:1.4px;text-transform:uppercase;text-decoration:none;transition:color .25s;}
+  .nav-links a:hover{color:var(--gold);}
+  .nav-links .nav-cta{border:1px solid var(--gold);color:var(--gold);padding:9px 20px;border-radius:30px;}
+  .nav-links .nav-cta:hover{background:var(--gold);color:#0a0a0a;}
+  .nav-burger{display:none;flex-direction:column;gap:5px;background:none;border:0;cursor:pointer;padding:6px;}
+  .nav-burger span{display:block;width:26px;height:2px;background:var(--gold);transition:.3s;}
+  @media(max-width:900px){
+    .mainnav{padding:14px 22px;}
+    .nav-burger{display:flex;}
+    .nav-links{position:fixed;top:0;right:0;height:100vh;width:min(78vw,320px);flex-direction:column;justify-content:center;gap:30px;
+      background:rgba(8,8,10,.97);backdrop-filter:blur(14px);transform:translateX(100%);transition:transform .4s cubic-bezier(.5,0,.2,1);}
+    .mainnav.open .nav-links{transform:translateX(0);}
+    .mainnav.open .nav-burger span:nth-child(1){transform:translateY(7px) rotate(45deg);}
+    .mainnav.open .nav-burger span:nth-child(2){opacity:0;}
+    .mainnav.open .nav-burger span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
+  }
+  .hero-inner{
+    width:100%;
+    display:flex;
+    align-items:center;
+  }
+  .hero-left{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+  }
+  .hero-right{
+    flex:1;
+    padding:0 70px 0 20px;
+    /* começa escondido, entra depois da logo chegar à esquerda */
+    opacity:0;
+    transform:translateX(40px);
+    animation:fadeInRight 1s ease 1.7s both;
+  }
+  @keyframes fadeInRight{
+    from{opacity:0;transform:translateX(40px);}
+    to{opacity:1;transform:translateX(0);}
+  }
+  .hero-right{padding:0 60px 0 56px;}
+  .hero-right .eyebrow{
+    color:#916017;
+    font-size:13px;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    margin-bottom:18px;
+  }
+  .hero-right .hero-title{
+    font-family:'Playfair Display',Georgia,serif;
+    font-size:44px;
+    font-weight:700;
+    line-height:1.14;
+    letter-spacing:.2px;
+    margin-bottom:16px;
+    background:linear-gradient(92deg,#a9772a,#6f4e12);
+    -webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;
+  }
+  .hero-right .hero-lead{
+    color:#8a6413;font-size:17px;font-weight:600;line-height:1.55;
+    max-width:520px;margin-bottom:16px;
+  }
+  .hero-right .hero-text{
+    color:#6f5518;
+    font-size:13.5px;
+    line-height:1.75;
+    max-width:560px;
+  }
+  /* diferenciais da capa (linha compacta) */
+  .hero-features{list-style:none;margin:26px 0 30px;display:flex;flex-wrap:wrap;gap:14px 26px;}
+  .hero-features li{display:flex;align-items:center;gap:10px;}
+  .hf-icon{
+    flex:0 0 auto;width:38px;height:38px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;color:#a9772a;
+    border:1px solid rgba(169,119,42,.4);
+    background:radial-gradient(circle at 30% 30%, rgba(169,119,42,.14), rgba(169,119,42,.03));
+  }
+  .hf-icon svg{width:20px;height:20px;}
+  .hero-features strong{color:#6f4e12;font-size:14px;font-weight:700;letter-spacing:.3px;}
+  .hero-cta{
+    display:inline-block;background:linear-gradient(90deg,var(--gold-deep),var(--gold));
+    color:#0a0a0a;font-weight:700;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;
+    text-decoration:none;padding:16px 34px;border-radius:30px;
+    transition:all .3s ease;box-shadow:0 8px 24px rgba(217,164,65,.25);
+  }
+  .hero-cta:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(217,164,65,.45);}
+
+  /* elemento que executa o voo: centro -> esquerda */
+  .logo-fly{
+    /* animação de entrada removida por enquanto (mantém o 3D idle) */
+  }
+  @keyframes flyToLeft{
+    0%   {transform:translateX(25vw) scale(1.18);opacity:0;}
+    20%  {opacity:1;}
+    100% {transform:translateX(0) scale(1);opacity:1;}
+  }
+
+  .logo-wrap{
+    position:relative;
+    width:420px;height:420px;
+    display:flex;align-items:center;justify-content:center;
+    transform-style:preserve-3d;
+    animation:logo3d 8s ease-in-out infinite;
+  }
+  /* flutuação 3D idle: gira suave no eixo Y/X + sobe e desce */
+  @keyframes logo3d{
+    0%,100%{transform:perspective(1100px) rotateY(-12deg) rotateX(4deg) translateY(0) translateZ(0);}
+    50%    {transform:perspective(1100px) rotateY(12deg)  rotateX(-3deg) translateY(-16px) translateZ(30px);}
+  }
+  .logo-wrap::before{
+    content:"";
+    position:absolute;
+    width:560px;height:560px;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(255,255,255,.18) 0%, rgba(217,164,65,.06) 30%, transparent 65%);
+    filter:blur(6px);
+    z-index:0;
+  }
+  .logo-wrap svg{position:relative;z-index:1;}
+  .brand-logo{
+    position:relative;
+    z-index:1;
+    width:340px;
+    height:340px;
+    object-fit:contain;
+    filter:drop-shadow(0 0 24px rgba(217,164,65,.35));
+    will-change:transform;
+  }
+  @media(prefers-reduced-motion:reduce){ .logo-wrap{animation:none;} }
+
+  .reflection{
+    position:absolute;
+    bottom:9%;
+    width:300px;height:200px;
+    background:linear-gradient(to bottom, rgba(217,164,65,.25), transparent 70%);
+    filter:blur(26px);
+    opacity:.55;
+    border-radius:50%;
+  }
+  .floor-line{
+    position:absolute;
+    bottom:19%;
+    width:78%;
+    height:1px;
+    background:linear-gradient(to right, transparent, rgba(217,164,65,.18), transparent);
+  }
+
+  .scroll-hint{
+    position:absolute;
+    bottom:34px;left:50%;
+    transform:translateX(-50%);
+    color:var(--text-mute);
+    font-size:11px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    display:flex;flex-direction:column;align-items:center;gap:8px;
+    opacity:.6;
+  }
+  .scroll-hint span{
+    width:1px;height:34px;
+    background:linear-gradient(to bottom,var(--gold),transparent);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:.3;}50%{opacity:1;}}
+
+  @media(max-width:900px){
+    header{padding:18px 22px;}
+    nav.left, nav.right{gap:18px;}
+    nav a:not(.active):not(.btn-reserve){display:none;}
+    .hero-inner{flex-direction:column;text-align:center;padding-top:90px;}
+    /* no mobile o layout é coluna: sem slide lateral (evita corte na borda direita) */
+    .hero-right{padding:30px 24px 60px;text-align:center;transform:none;animation:none;opacity:1;}
+    .hero-right .hero-title{font-size:34px;}
+    .hero-right .hero-text{margin:0 auto;}
+    .hero-features{margin-left:auto;margin-right:auto;}
+    .hero-features li{text-align:left;}
+    /* no mobile a logo só aparece (sem voar de lado) */
+    /* .logo-fly: animação de entrada removida por enquanto */
+    .logo-wrap{width:260px;height:260px;}
+    .brand-logo{width:240px;height:240px;}
+  }
+
+  /* ====== NOSSOS SERVIÇOS · STORYTELLING (vídeo + scroll) ====== */
+  .route{position:relative;background:#000;}
+  .route-stage{position:sticky;top:0;height:100vh;overflow:hidden;background:#000;}
+  #driveCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#000;}
+  .stage-vignette{position:absolute;inset:0;pointer-events:none;z-index:2;
+    background:radial-gradient(135% 105% at 50% 42%, transparent 46%, rgba(0,0,0,.6));}
+  /* scrims laterais: o vídeo "some" no fundo do lado onde entra o texto */
+  .stage-scrim{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .5s ease;will-change:opacity;}
+  .stage-scrim.left{background:linear-gradient(90deg, rgba(5,6,10,.96) 2%, rgba(5,6,10,.72) 26%, rgba(5,6,10,0) 56%);}
+  .stage-scrim.right{background:linear-gradient(270deg, rgba(5,6,10,.96) 2%, rgba(5,6,10,.72) 26%, rgba(5,6,10,0) 56%);}
+
+  /* Cena 1 — intro */
+  .scene-intro{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:0 24px;will-change:opacity,transform;}
+  .si-eyebrow{font-size:12px;letter-spacing:6px;text-transform:uppercase;color:var(--gold);margin-bottom:22px;}
+  .si-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(32px,6vw,66px);line-height:1.06;font-weight:700;color:#fff;}
+  .si-title span{display:block;background:linear-gradient(90deg,#fff,var(--gold-light));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .si-hint{margin-top:30px;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);
+    animation:hintpulse 2.4s ease infinite;}
+  @keyframes hintpulse{0%,100%{opacity:.3;}50%{opacity:.9;}}
+
+  /* Cenas 2–6 — painéis glass alternando lados */
+  .scene-panels{position:absolute;inset:0;z-index:5;pointer-events:none;}
+  .sp{position:absolute;top:50%;width:min(40%,440px);
+    transform:translateY(-50%) translateX(var(--slide,0));
+    background:linear-gradient(160deg, rgba(24,25,32,.55), rgba(9,10,15,.34));
+    border:1px solid rgba(217,164,65,.22);border-radius:24px;padding:34px 36px;
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    box-shadow:0 40px 90px rgba(0,0,0,.55);opacity:0;filter:blur(12px);
+    will-change:opacity,transform,filter;}
+  .sp[data-side="left"]{left:6vw;}
+  .sp[data-side="right"]{right:6vw;}
+  .sp-kicker{display:block;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-bottom:14px;}
+  .sp-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(23px,2.6vw,34px);line-height:1.14;font-weight:700;color:#fff;margin-bottom:22px;}
+  .si-desc{max-width:680px;margin:24px auto 0;color:#c4c4d0;font-size:clamp(13px,1.25vw,15.5px);line-height:1.85;letter-spacing:1.1px;}
+  .sp-desc{color:#b6b6c1;font-size:clamp(13px,1.2vw,15px);line-height:1.75;letter-spacing:1.3px;max-width:440px;}
+  .sp-list{list-style:none;display:flex;flex-direction:column;gap:13px;}
+  .sp-list li{position:relative;padding-left:24px;color:#b0b0bb;font-size:12.5px;line-height:1.65;letter-spacing:1.8px;text-transform:uppercase;}
+  .sp-list li::before{content:"";position:absolute;left:0;top:7px;width:8px;height:8px;border-radius:50%;
+    background:var(--gold);box-shadow:0 0 12px rgba(217,164,65,.8);}
+
+  /* Cena 7 — CTA */
+  .scene-cta{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:0 24px;opacity:0;pointer-events:none;will-change:opacity,transform;}
+  .sc-eyebrow{font-size:12px;letter-spacing:6px;text-transform:uppercase;color:var(--gold);margin-bottom:20px;}
+  .sc-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(28px,5vw,54px);line-height:1.1;font-weight:700;color:#fff;max-width:820px;
+    background:linear-gradient(90deg,#fff 40%,var(--gold-light));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .sc-btn{margin-top:34px;display:inline-block;padding:17px 44px;border-radius:999px;
+    background:linear-gradient(90deg,var(--gold-deep),var(--gold),var(--gold-light));color:#0a0a0a;
+    font-weight:700;letter-spacing:1.5px;text-transform:uppercase;font-size:14px;text-decoration:none;
+    box-shadow:0 16px 44px rgba(217,164,65,.4);transition:transform .3s ease, box-shadow .3s ease;}
+  .sc-btn:hover{transform:translateY(-3px);box-shadow:0 22px 60px rgba(217,164,65,.55);}
+
+  @media(max-width:820px){
+    .sp{width:auto;left:16px!important;right:16px!important;top:auto;bottom:8vh;padding:22px 24px;
+      transform:translateX(var(--slide,0));}
+    .sp-title{font-size:22px;}
+    .stage-scrim.left,.stage-scrim.right{background:linear-gradient(0deg, rgba(5,6,10,.94) 8%, rgba(5,6,10,0) 55%);}
+  }
+
+  /* ====== A EXPERIÊNCIA (antes do filme dos serviços) ====== */
+  .experience{position:relative;overflow:hidden;padding:clamp(88px,12vh,150px) 24px;
+    background:radial-gradient(120% 90% at 50% 0%, #14151c 0%, #0a0b10 55%, #000 100%);}
+  .experience::before{content:"";position:absolute;left:50%;top:-14%;width:640px;height:640px;transform:translateX(-50%);
+    background:radial-gradient(circle, rgba(217,164,65,.10), transparent 66%);pointer-events:none;}
+  .exp-inner{max-width:1120px;margin:0 auto;position:relative;}
+  .exp-eyebrow{text-align:center;font-size:12px;letter-spacing:5px;text-transform:uppercase;color:var(--gold);margin-bottom:20px;}
+  .exp-title{text-align:center;font-family:'Playfair Display',Georgia,serif;font-size:clamp(28px,4.4vw,52px);line-height:1.1;font-weight:700;color:#fff;margin-bottom:22px;}
+  .exp-title span{background:linear-gradient(90deg,#fff,var(--gold-light));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .exp-lead{text-align:center;max-width:640px;margin:0 auto 58px;color:#b0b0bb;font-size:14px;line-height:1.85;letter-spacing:2.2px;text-transform:uppercase;}
+  .exp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;}
+  .exp-card{background:linear-gradient(160deg, rgba(24,25,32,.6), rgba(10,11,16,.4));
+    border:1px solid rgba(217,164,65,.18);border-radius:20px;padding:32px 26px;backdrop-filter:blur(10px);
+    transition:transform .4s ease, border-color .4s ease, box-shadow .4s ease;}
+  .exp-card:hover{transform:translateY(-6px);border-color:rgba(217,164,65,.45);box-shadow:0 30px 60px rgba(0,0,0,.5);}
+  .exp-ico{display:inline-flex;width:52px;height:52px;align-items:center;justify-content:center;border-radius:14px;
+    background:radial-gradient(circle at 35% 30%, #1c1d25, #0d0e13);border:1px solid rgba(217,164,65,.3);color:var(--gold);margin-bottom:22px;}
+  .exp-ico svg{width:26px;height:26px;}
+  .exp-card h3{font-family:'Playfair Display',Georgia,serif;font-size:21px;font-weight:600;color:#fff;margin-bottom:12px;}
+  .exp-card p{color:#a8a8b3;font-size:12.5px;line-height:1.75;letter-spacing:1.6px;text-transform:uppercase;}
+  /* ====== FRASE DE IMPACTO ====== */
+  .impact{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;
+    padding:0 24px;background:radial-gradient(120% 90% at 50% 42%, #15111a 0%, #0a0a0f 55%, #000 100%);}
+  .impact::before{content:"";position:absolute;left:50%;top:50%;width:min(900px,120vw);height:min(900px,120vw);transform:translate(-50%,-50%);
+    background:radial-gradient(circle, rgba(217,164,65,.12), transparent 60%);pointer-events:none;}
+  .impact-inner{position:relative;max-width:1000px;}
+  .impact-kick{color:var(--gold);font-size:13px;letter-spacing:6px;text-transform:uppercase;margin-bottom:26px;
+    opacity:0;transform:translateY(24px);transition:opacity .9s ease, transform .9s ease;}
+  .impact-title{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:clamp(36px,6.5vw,86px);line-height:1.06;color:#fff;
+    opacity:0;transform:translateY(30px);transition:opacity 1s ease .15s, transform 1s ease .15s;}
+  .impact-title span{background:linear-gradient(90deg,var(--gold-light),var(--gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .impact-sub{margin-top:30px;color:#b9b9c6;font-size:clamp(14px,1.5vw,19px);letter-spacing:2px;text-transform:uppercase;line-height:1.7;
+    opacity:0;transform:translateY(24px);transition:opacity .9s ease .3s, transform .9s ease .3s;}
+  .impact-extra{margin-top:34px;font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:600;
+    font-size:clamp(20px,2.6vw,34px);line-height:1.3;
+    background:linear-gradient(90deg,var(--gold-light),var(--gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    opacity:0;transform:translateY(24px);transition:opacity .9s ease .45s, transform .9s ease .45s;}
+  .impact.in .impact-kick,.impact.in .impact-title,.impact.in .impact-sub,.impact.in .impact-extra{opacity:1;transform:translateY(0);}
+  @media(prefers-reduced-motion:reduce){ .impact-kick,.impact-title,.impact-sub,.impact-extra{transition:none;opacity:1;transform:none;} }
+
+  /* ====== CONTATO · formulário ====== */
+  .contact{position:relative;overflow:hidden;padding:clamp(80px,12vh,150px) 0;
+    background:radial-gradient(120% 90% at 50% 0%, #14151c 0%, #0a0b10 55%, #000 100%);}
+  .ct-wrap{max-width:1120px;margin:0 auto;padding:0 40px;
+    display:grid;grid-template-columns:.95fr 1.05fr;gap:clamp(36px,5vw,74px);align-items:start;}
+  .ct-eyebrow{color:var(--gold);font-size:12px;letter-spacing:5px;text-transform:uppercase;margin-bottom:18px;}
+  .ct-title{font-family:'Playfair Display',Georgia,serif;font-size:clamp(30px,3.6vw,48px);font-weight:700;line-height:1.12;color:#fff;margin-bottom:20px;}
+  .ct-title span{background:linear-gradient(90deg,#fff,var(--gold-light));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .ct-lead{color:#c4c4d0;font-size:clamp(14px,1.35vw,17px);line-height:1.75;max-width:440px;margin-bottom:30px;}
+  .ct-mail{display:inline-flex;align-items:center;gap:12px;text-decoration:none;color:var(--gold-light);
+    font-size:clamp(14px,1.3vw,17px);letter-spacing:.4px;padding:14px 20px;border-radius:14px;
+    background:rgba(255,255,255,.05);border:1px solid rgba(217,164,65,.32);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:all .3s ease;}
+  .ct-mail:hover{background:rgba(217,164,65,.16);border-color:var(--gold);color:#fff;}
+  .ct-mail svg{width:19px;height:19px;flex:0 0 auto;}
+
+  /* card glass do formulário */
+  .ct-form{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.12);border-radius:22px;
+    padding:clamp(24px,3vw,38px);backdrop-filter:blur(16px) saturate(1.2);-webkit-backdrop-filter:blur(16px) saturate(1.2);
+    box-shadow:0 26px 70px rgba(0,0,0,.5);display:flex;flex-direction:column;gap:18px;}
+  .ct-row2{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  .ct-field{display:flex;flex-direction:column;gap:8px;}
+  .ct-field label{color:var(--gold);font-size:11px;letter-spacing:2.4px;text-transform:uppercase;font-weight:600;}
+  .ct-field input,.ct-field textarea{
+    width:100%;font-family:inherit;font-size:15px;color:#fff;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);border-radius:12px;
+    padding:14px 16px;transition:border-color .25s ease, background .25s ease;resize:vertical;}
+  .ct-field input::placeholder,.ct-field textarea::placeholder{color:#7d7d8c;}
+  .ct-field input:focus,.ct-field textarea:focus{outline:none;border-color:var(--gold);background:rgba(255,255,255,.08);}
+  .ct-field input:focus-visible,.ct-field textarea:focus-visible{outline:2px solid rgba(217,164,65,.5);outline-offset:2px;}
+  .ct-field.invalid input,.ct-field.invalid textarea{border-color:#e0574f;}
+  .ct-err{color:#e0574f;font-size:12px;letter-spacing:.3px;min-height:0;}
+  .ct-btn{margin-top:6px;padding:16px 34px;border-radius:30px;cursor:pointer;font-family:inherit;
+    font-weight:700;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;
+    background:rgba(255,255,255,.07);border:1px solid rgba(217,164,65,.55);color:var(--gold-light);
+    backdrop-filter:blur(12px) saturate(1.25);-webkit-backdrop-filter:blur(12px) saturate(1.25);
+    box-shadow:0 10px 30px rgba(0,0,0,.3);transition:all .3s ease;}
+  .ct-btn:hover{background:rgba(217,164,65,.2);color:#fff;border-color:var(--gold);transform:translateY(-2px);
+    box-shadow:0 16px 44px rgba(217,164,65,.35);}
+  .ct-status{font-size:13px;letter-spacing:.4px;color:var(--gold-light);min-height:18px;}
+
+  /* ===== BOTÕES GLASS (translúcido + blur + borda dourada) ===== */
+  .nav-links .nav-cta,.hero-cta,.sc-btn{
+    background:rgba(255,255,255,.07);
+    backdrop-filter:blur(12px) saturate(1.25);-webkit-backdrop-filter:blur(12px) saturate(1.25);
+    border:1px solid rgba(217,164,65,.55);
+    color:var(--gold-light);
+    box-shadow:0 10px 30px rgba(0,0,0,.3);}
+  .nav-links .nav-cta:hover,.hero-cta:hover,.sc-btn:hover{
+    background:rgba(217,164,65,.20);color:#fff;border-color:var(--gold);box-shadow:0 16px 44px rgba(217,164,65,.35);}
+  @media(max-width:900px){
+    .ct-wrap{grid-template-columns:1fr;gap:34px;padding:0 24px;}
+    .ct-row2{grid-template-columns:1fr;}
+  }
+
+  /* ====== CLIENTES · faixa fina com carrossel de logos (cinza) ====== */
+  .clients{position:relative;overflow:hidden;padding:26px 0;background:#08090d;
+    border-top:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.07);}
+  .cl-inner{max-width:1120px;margin:0 auto 16px;padding:0 24px;text-align:center;}
+  .cl-eyebrow{font-size:10.5px;letter-spacing:4px;text-transform:uppercase;color:#6f7080;}
+  .mq{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);
+    mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);}
+  .mq-track{display:flex;align-items:center;gap:clamp(38px,6vw,84px);width:max-content;will-change:transform;}
+  #mqA .mq-track{animation:mqLeft 34s linear infinite;}
+  .mq:hover .mq-track{animation-play-state:paused;}
+  @keyframes mqLeft{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+  .cl-item{flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    width:clamp(120px,12vw,168px);height:38px;}
+  .cl-item img{max-height:100%;max-width:100%;width:auto;object-fit:contain;display:block;
+    filter:grayscale(1) brightness(1.05);opacity:.62;transition:opacity .35s ease;}
+  .cl-item img:hover{opacity:1;}
+  @media(max-width:900px){ .cl-item{width:clamp(96px,26vw,130px);height:30px;} }
+  @media(prefers-reduced-motion:reduce){ .mq-track{animation:none!important;} }
+
+  /* ===== animação de revelação para tipografia (entra ao aparecer na tela) ===== */
+  .rv{opacity:0;transform:translateY(28px);
+      transition:opacity .85s cubic-bezier(.2,.7,.3,1), transform .85s cubic-bezier(.2,.7,.3,1);}
+  .rv.in{opacity:1;transform:none;}
+  .rv-d1{transition-delay:.09s} .rv-d2{transition-delay:.18s} .rv-d3{transition-delay:.27s}
+  @media(prefers-reduced-motion:reduce){ .rv{transition:none;opacity:1;transform:none;} }
+
+  /* ===== SOLUÇÕES COMPLETAS · 2 linhas alternadas ===== */
+  .solu{position:relative;overflow:hidden;padding:clamp(80px,12vh,150px) 24px;
+    background:radial-gradient(120% 90% at 50% 0%, #14151c 0%, #0a0b10 55%, #000 100%);}
+  .solu-inner{max-width:1120px;margin:0 auto;}
+  .solu-head{text-align:center;margin-bottom:clamp(46px,7vh,86px);}
+  .solu-kick{color:var(--gold);font-size:12px;letter-spacing:5px;text-transform:uppercase;margin-bottom:18px;}
+  .solu-h{font-family:'Space Grotesk','Inter',system-ui,sans-serif;font-weight:700;
+    font-size:clamp(34px,5.6vw,74px);letter-spacing:-.035em;line-height:1;
+    background:linear-gradient(105deg,#6d470b 0%,#a87a22 12%,#e7c473 24%,#fff8e6 33%,#ffffff 37%,#fff8e6 41%,#e7c473 50%,#a87a22 66%,#6d470b 84%,#a87a22 100%);
+    background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    animation:sfBrilho 6.5s cubic-bezier(.45,0,.55,1) infinite;
+    text-shadow:0 4px 40px rgba(217,164,65,.3);}
+  @media(prefers-reduced-motion:reduce){ .solu-h{animation:none;background-position:36% 50%;} }
+
+  /* ===== SOBRE NÓS · linhas alternadas (imagem + texto) ===== */
+  .sn-rows{display:flex;flex-direction:column;gap:clamp(60px,9vh,120px);margin:clamp(50px,7vh,96px) 0;}
+  .sn-row{display:grid;grid-template-columns:1fr 1fr;gap:clamp(30px,5vw,76px);align-items:center;}
+  .sn-row.img-right .sn-copy{order:1} .sn-row.img-right .sn-media{order:2}
+  .sn-row.img-left  .sn-media{order:1} .sn-row.img-left  .sn-copy{order:2}
+  /* moldura "recortada" estilo iPhone: contorno branco fino + brilho + sombra flutuante */
+  .sn-media{position:relative;}
+  .sn-media img{width:100%;height:auto;display:block;border-radius:20px;
+    box-shadow:0 0 0 3px #fff,
+               0 0 0 4px rgba(255,255,255,.22),
+               0 30px 64px rgba(0,0,0,.62),
+               0 0 46px rgba(255,255,255,.14);
+    transition:transform .45s ease, box-shadow .45s ease;}
+  .sn-media img:hover{transform:translateY(-6px);
+    box-shadow:0 0 0 3px #fff, 0 0 0 5px rgba(255,255,255,.3),
+               0 40px 80px rgba(0,0,0,.7), 0 0 60px rgba(255,255,255,.2);}
+  .sn-sub{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:600;
+    font-size:clamp(20px,2.3vw,30px);line-height:1.25;margin-bottom:16px;
+    background:linear-gradient(90deg,var(--gold-light),var(--gold));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .sn-p{color:#b6b6c1;font-size:clamp(14px,1.3vw,16.5px);line-height:1.85;letter-spacing:.3px;max-width:520px;}
+  .sn-p + .sn-p{margin-top:14px;}
+  .sn-p strong{color:var(--gold-light);font-weight:600;}
+  @media(max-width:900px){
+    .sn-row{grid-template-columns:1fr;gap:24px;}
+    .sn-row.img-right .sn-media,.sn-row.img-left .sn-media{order:1}
+    .sn-row.img-right .sn-copy,.sn-row.img-left .sn-copy{order:2}
+    .sn-p{max-width:none;}
+  }
+
+  @media(max-width:900px){ .exp-grid{grid-template-columns:repeat(2,1fr);} .exp-lead{font-size:15px;} }
+  @media(max-width:520px){ .exp-grid{grid-template-columns:1fr;} }
+  @media(prefers-reduced-motion:reduce){ .exp-card{transition:none;} }
+
+  .experience{background:radial-gradient(120% 90% at 50% 35%, #14151c 0%, #0a0b10 55%, #000 100%);}
+
+     Degradê preto no topo e na base p/ transição suave com as seções pretas. */
+  .reveal.fleet-loose{position:relative;inset:auto;opacity:1 !important;transform:none !important;pointer-events:auto;
+    min-height:100vh;padding:0;
+    background:
+      linear-gradient(180deg, #000 0%, rgba(0,0,0,0) 17%, rgba(0,0,0,0) 77%, #000 100%),
+      linear-gradient(180deg,
+        #c99a48 0%, #c0923f 24%, #ad8135 40%,      /* parede âmbar (tom mais rico/menos amarelo) */
+        #6d5327 49%, #40311d 55%, #241b12 62%, #17110b 74%, #100c08 100%);}  /* horizonte -> piso escuro reflexivo */
+  @media(max-width:900px){ .reveal.fleet-loose{padding:0;} }
+  /* slide 3D (Volvo) mantém respiro interno; os slides foto/vídeo são full-bleed */
+  .fleet-loose .reveal-grid:not(:has(.car-stage-photo)){padding:12vh 24px;min-height:100vh;}
+
+  /* ====== SAFETY TRANSFERS · GLB protagonista + cinematografia ====== */
+  .safety{position:relative;height:280vh;background:radial-gradient(120% 100% at 50% 6%, #17161f 0%, #0a0a0f 52%, #000 100%);}
+  .sf-sticky{position:sticky;top:0;height:100vh;overflow:hidden;}
+  .sf-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;background:#000;}
+  .sf-vig{position:absolute;inset:0;pointer-events:none;z-index:2;
+    background:radial-gradient(125% 105% at 50% 40%, transparent 52%, rgba(0,0,0,.62));}
+  .sf-scrim{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;
+    background:radial-gradient(70% 60% at 50% 52%, rgba(0,0,0,.6), transparent 78%);}
+  .sf-fade{position:absolute;inset:0;z-index:9;background:#000;opacity:0;pointer-events:none;}
+
+  /* conteúdo premium — tipografia grotesk (Apple / Porsche / Rimowa) */
+  .sf-content{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:0 24px;pointer-events:none;
+    font-family:'Inter','Helvetica Neue',-apple-system,system-ui,sans-serif;}
+  .sf-kicker{opacity:0;font-size:12px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:var(--gold);margin-bottom:26px;will-change:opacity,transform;}
+  /* "Porque ir de Safety" — dourado polido com faixa de luz varrendo */
+  .sf-h{opacity:0;font-family:'Space Grotesk','Inter',system-ui,sans-serif;font-weight:700;
+    font-size:clamp(46px,8.2vw,116px);letter-spacing:-.045em;line-height:.92;max-width:13ch;
+    will-change:opacity,transform;
+    background:linear-gradient(105deg,
+      #6d470b 0%, #a87a22 12%, #e7c473 24%,
+      #fff8e6 33%, #ffffff 37%, #fff8e6 41%,
+      #e7c473 50%, #a87a22 66%, #6d470b 84%, #a87a22 100%);
+    background-size:300% 100%;
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+    animation:sfBrilho 6.5s cubic-bezier(.45,0,.55,1) infinite;
+    /* glow via text-shadow: filter/drop-shadow quebra o background-clip:text no Chrome */
+    text-shadow:0 4px 40px rgba(217,164,65,.34);}
+  @keyframes sfBrilho{0%{background-position:100% 50%}55%,100%{background-position:0% 50%}}
+  .sf-h b{font-weight:700;font-style:italic;letter-spacing:-.03em;}
+  @media(prefers-reduced-motion:reduce){ .sf-h{animation:none;background-position:36% 50%;} }
+  .sf-desc{opacity:0;font-weight:400;font-size:clamp(13px,1.25vw,17px);line-height:1.95;letter-spacing:2.4px;text-transform:uppercase;color:#b0b0bb;max-width:620px;margin:34px auto 0;will-change:opacity,transform;}
+  .sf-pillars{opacity:0;display:flex;justify-content:center;gap:clamp(28px,5vw,80px);margin-top:52px;will-change:opacity,transform;}
+  .sf-pillar{max-width:190px;}
+  .sf-pillar span{display:block;font-size:12px;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);margin-bottom:10px;}
+  .sf-pillar p{font-size:12px;line-height:1.75;color:#a2a2ad;font-weight:400;letter-spacing:1.6px;text-transform:uppercase;}
+  @media(max-width:820px){
+    .sf-pillars{flex-wrap:wrap;gap:22px;} .sf-pillar{flex:0 0 44%;}
+    .sf-desc{font-size:14px;}
+  }
+
+  /* ====== PONTUALIDADE E AGILIDADE · relógio 3D (zigue-zague) ====== */
+  .punc{position:relative;height:600vh;background:radial-gradient(120% 60% at 50% 12%, #15141c 0%, #0a0a0f 40%, #000 78%);}
+  .pc-sticky{position:sticky;top:0;height:100vh;overflow:hidden;}
+  .pc-watch{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;will-change:transform;}
+  #watchModel,#shieldModel{width:40vw;height:54vh;background:transparent;--poster-color:transparent;outline:none;}
+  #mtImg{width:40vw;max-width:520px;height:54vh;object-fit:contain;display:block;
+    filter:drop-shadow(0 0 1px #fff) drop-shadow(0 30px 40px rgba(0,0,0,.6)) drop-shadow(0 0 34px rgba(255,255,255,.14));}
+  .pc-vig{position:absolute;inset:0;z-index:2;pointer-events:none;
+    background:radial-gradient(120% 100% at 50% 46%, transparent 40%, rgba(0,0,0,.7));}
+  .pc-text{position:absolute;inset:0;z-index:3;pointer-events:none;
+    font-family:'Inter','Helvetica Neue',-apple-system,system-ui,sans-serif;}
+  .pc-text::before{content:"";position:absolute;inset:0;z-index:-1;
+    background:linear-gradient(90deg, rgba(0,0,0,.6) 0%, transparent 32%, transparent 68%, rgba(0,0,0,.6) 100%);}
+  .pc-parts{position:absolute;inset:0;}
+  .pc-part{position:absolute;top:50%;width:min(600px,50vw);transform:translateY(-50%);opacity:0;
+    text-shadow:0 2px 16px rgba(0,0,0,.7);will-change:opacity,transform;}
+  .pc-part.side-r{right:6vw;left:auto;}
+  .pc-part.side-l{left:6vw;right:auto;}
+  .pc-kick{font-size:14px;font-weight:600;letter-spacing:5px;text-transform:uppercase;color:var(--gold);margin-bottom:26px;}
+  .pc-h{font-family:'Playfair Display',Georgia,serif;font-weight:700;font-size:clamp(40px,5.4vw,74px);line-height:1.04;letter-spacing:-.01em;color:#fff;margin-bottom:26px;}
+  .pc-lead{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-size:clamp(22px,2.5vw,36px);line-height:1.3;font-weight:500;letter-spacing:.5px;
+    background:linear-gradient(90deg,#fff,var(--gold-light));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  .pc-sub{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:500;font-size:clamp(19px,2vw,28px);line-height:1.3;letter-spacing:.3px;margin-bottom:16px;}
+  /* corpo: Fraunces (serifada display moderna, casa com o Playfair do título) */
+  .pc-kick,.pc-p,.pc-list li,.pc-part h3{font-family:'Fraunces','Playfair Display',Georgia,serif;}
+  .pc-p{font-size:clamp(15px,1.35vw,19px);line-height:1.7;letter-spacing:.2px;text-transform:none;color:#b0b0bb;font-weight:400;max-width:600px;}
+  .pc-part h3{font-family:'Inter',sans-serif;font-weight:600;font-size:clamp(24px,2vw,32px);letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);margin-bottom:30px;}
+  .pc-list{list-style:none;}
+  .pc-list li{position:relative;padding-left:30px;margin-bottom:20px;color:#c4c4ce;font-size:clamp(13px,1.15vw,16px);line-height:1.6;letter-spacing:2px;text-transform:uppercase;font-weight:400;}
+  .pc-list li::before{content:"";position:absolute;left:0;top:8px;width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 13px rgba(217,164,65,.8);}
+
+  /* ====== SEÇÃO relógio(fundo branco) → escudo(fundo preto): degradê dirigido pelo scroll + CAIXA que inverte ====== */
+  #pontualidade{background:radial-gradient(120% 70% at 50% 8%, #ffffff 0%, #faf6ee 55%, #f2ebdb 100%);}
+  #pontualidade .pc-vig{background:none;}
+  #pontualidade .pc-text::before{background:none;}
+  /* caixa (quadrado) em volta do texto */
+  #pontualidade .pc-part{
+    padding:36px 42px;border-radius:16px;text-shadow:none;
+    background:#0b0b0f;                          /* fundo branco -> CAIXA PRETA */
+    border:1px solid rgba(217,164,65,.45);
+    box-shadow:0 26px 60px rgba(0,0,0,.30);
+    transition:background .35s ease, border-color .35s ease, box-shadow .35s ease;
+  }
+  #pontualidade.phase-dark .pc-part{
+    background:#f7f2e8;                          /* fundo preto -> CAIXA BRANCA */
+    border-color:rgba(138,101,19,.5);
+    box-shadow:0 26px 60px rgba(0,0,0,.55);
+  }
+  /* letras douradas — CLARO na caixa preta */
+  #pontualidade .pc-kick{color:#e6c98a;}
+  #pontualidade .pc-h{background:linear-gradient(92deg,#f4d58d,#c99a3d);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  #pontualidade .pc-lead,#pontualidade .pc-sub{background:linear-gradient(90deg,#f4d58d,#d9a441);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  #pontualidade .pc-p{color:#e2c48c;}
+  #pontualidade .pc-p strong{color:#f7e0ac;font-weight:600;}
+  #pontualidade .pc-part h3{color:#e6c98a;}
+  #pontualidade .pc-list li{color:#e2c48c;}
+  #pontualidade .pc-list li::before{background:#d9a441;box-shadow:0 0 10px rgba(217,164,65,.6);}
+  /* letras douradas — ESCURO na caixa branca (fase escudo) */
+  #pontualidade.phase-dark .pc-kick{color:#916017;}
+  #pontualidade.phase-dark .pc-h{background:linear-gradient(92deg,#a9772a,#6f4e12);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  #pontualidade.phase-dark .pc-lead,#pontualidade.phase-dark .pc-sub{background:linear-gradient(90deg,#8a6413,#b8860b);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+  #pontualidade.phase-dark .pc-p{color:#6b4f14;}
+  #pontualidade.phase-dark .pc-p strong{color:#8a5f0d;font-weight:700;}
+  #pontualidade.phase-dark .pc-part h3{color:#8a6413;}
+  #pontualidade.phase-dark .pc-list li{color:#6b4f14;}
+  #pontualidade.phase-dark .pc-list li::before{background:#b8860b;box-shadow:0 0 10px rgba(184,134,11,.5);}
+
+  @media(max-width:820px){
+    #watchModel,#shieldModel{width:96vw;height:50vh;}
+    #mtImg{width:92vw;height:46vh;}
+    .pc-watch{align-items:flex-start;padding-top:12vh;}
+    .pc-text::before{background:linear-gradient(0deg, rgba(0,0,0,.85) 26%, transparent 72%);}
+    #pontualidade .pc-text::before{background:linear-gradient(0deg, rgba(255,255,255,.94) 28%, transparent 74%);}
+    .pc-parts{top:auto;bottom:6vh;height:auto;left:0;right:0;}
+    .pc-part, .pc-part.side-l, .pc-part.side-r{
+      position:absolute;left:24px;right:24px;bottom:0;top:auto;width:auto;
+      text-align:center;transform:none;}
+    .pc-list, .pc-h, .pc-lead, .pc-p{margin-left:auto;margin-right:auto;}
+    .pc-list li{text-align:left;display:inline-block;}
+    .pc-h{font-size:34px;} .pc-lead{font-size:20px;} .pc-p{font-size:14px;letter-spacing:1.6px;}
+  }
+</style>
+</head>
+<body>
+  <!-- PRELOADER · intro datilografada (site carregando) -->
+  <script>
+    // roda fn depois que a intro termina (mantém a thread livre durante a digitação)
+    window.aposIntro = function(fn){
+      if(document.body.classList.contains('loaded')) return fn();
+      const mo=new MutationObserver(()=>{ if(document.body.classList.contains('loaded')){ mo.disconnect(); fn(); } });
+      mo.observe(document.body,{attributes:true,attributeFilter:['class']});
+    };
+  </script>
+  <div id="preloader">
+    <div class="pl-text"><span id="plA"></span><span id="plB" class="accent"></span><span id="plC"></span><span class="pl-caret"></span></div>
+    <div class="pl-skip">Role ou clique para pular</div>
+  </div>
+  <script>
+    (function(){
+      const pre=document.getElementById('preloader'); if(!pre) return;
+      const A=document.getElementById('plA'), B=document.getElementById('plB'), C=document.getElementById('plC');
+      const wait=ms=>new Promise(r=>setTimeout(r,ms));
+      // watchdog por PROGRESSO, não por relógio: aba em segundo plano trava setTimeout em 1s/tick
+      // e um prazo fixo cortava a frase no meio. Só encerra se ficar 6s sem digitar nada.
+      let cao=null;
+      const vivo=()=>{ clearTimeout(cao); cao=setTimeout(finish,6000); };
+      const type=async(el,txt,sp)=>{ for(const ch of txt){ el.textContent+=ch; vivo(); await wait(sp); } };
+      const erase=async(el,sp)=>{ while(el.textContent.length){ el.textContent=el.textContent.slice(0,-1); vivo(); await wait(sp); } };
+      let done=false;
+      function finish(){ if(done) return; done=true; clearTimeout(cao); pre.classList.add('done'); document.body.classList.add('loaded');
+        ['wheel','touchmove','keydown','click'].forEach(ev=>window.removeEventListener(ev,skip));
+        setTimeout(()=>{ if(pre.parentNode) pre.remove(); },700); }
+      function skip(e){ if(e.type==='keydown' && ['Tab','Shift','Alt','Control','Meta'].includes(e.key)) return; finish(); }
+      // pular a intro rolando / clicando / tecla
+      ['wheel','touchmove','keydown','click'].forEach(ev=>window.addEventListener(ev,skip,{passive:true}));
+      vivo();
+      if(window.matchMedia('(prefers-reduced-motion:reduce)').matches){ finish(); return; }
+      (async()=>{
+        await wait(220);
+        await type(A,'Transporte executivo de ',40);
+        for(const w of ['Excelência','Confiança','Agilidade']){
+          await type(B,w,46); await wait(520); await erase(B,20);
+        }
+        await erase(A,16);
+        await wait(100);
+        await type(A,'Uma exclusividade que não tem igual, que só quem anda de ',20);
+        await type(B,'Safety',46);
+        await type(C,' entende.',24);
+        await wait(1100);
+        finish();
+      })();
+    })();
+  </script>
+
+  <canvas id="trail"></canvas>
+
+  <!-- INTERIOR IMERSIVO 360° esférico (abre ao clicar no carro) -->
+  <div class="interior" id="interior">
+    <model-viewer class="interior-view" id="interiorView"
+        reveal="manual" camera-controls interaction-prompt="none" disable-zoom disable-pan
+        rotation-per-second="6deg"
+        field-of-view="75deg" min-field-of-view="45deg" max-field-of-view="95deg"
+        camera-orbit="0deg 90deg 2m" min-camera-orbit="auto auto 2m" max-camera-orbit="auto auto 2m"
+        exposure="1.15" alt="Interior 360° do veículo"></model-viewer>
+    <button class="interior-close" id="interiorClose" aria-label="Sair">✕&nbsp; SAIR</button>
+    <div class="interior-hint" id="interiorHint">Arraste para olhar ao redor · ESC para sair</div>
+  </div>
+
+  <!-- MENU fixo da tela principal -->
+  <header class="mainnav" id="mainnav">
+    <nav class="nav-links" id="navLinks">
+      <a href="#servicos">Serviços</a>
+      <a href="#experiencia">Sobre Nós</a>
+      <a href="#revealContent">Frota</a>
+      <a href="#contato" class="nav-cta">Reservar</a>
+    </nav>
+    <button class="nav-burger" id="navBurger" aria-label="Abrir menu"><span></span><span></span><span></span></button>
+  </header>
+
+  <!-- CENA COM ZOOM CONTROLADO PELO SCROLL -->
+  <div class="scene" id="inicio">
+    <div class="scene-sticky">
+
+      <!-- ENTRADA: logo sobe de baixo + "Safety Transfers" surge depois -->
+      <div class="hero" id="heroContent">
+        <div class="intro">
+          <div class="intro-logo"><img src="logo.png" alt="Safety Transfers" class="intro-logo-img"></div>
+          <h1 class="intro-title">Safety Transfers</h1>
+          <p class="intro-tag">Transporte Executivo de Luxo</p>
+        </div>
+
+        <div class="scroll-hint">
+          <span></span>
+          Role para baixo
+        </div>
+      </div>
+
+      <!-- DESTINO: carrossel de carros (surge "de dentro" da logo) -->
+      <div class="reveal" id="revealContent">
+        <div class="carousel" id="carousel">
+          <button class="car-arrow prev" id="carPrev" aria-label="Anterior">&#8249;</button>
+          <button class="car-arrow next" id="carNext" aria-label="Próximo">&#8250;</button>
+          <div class="car-track" id="carTrack">
+            <div class="car-slide">
+              <div class="reveal-grid">
+
+          <!-- PALCO DO CARRO -->
+          <div class="car-stage car-stage-photo">
+            <!-- BMW 530i: vídeo cinematográfico (carro orbitando no piso reflexivo) -->
+            <video class="car-video" src="bmw.mp4" muted loop playsinline autoplay preload="auto" disablepictureinpicture style="filter:brightness(.58) saturate(1.05)"></video>
+            <div class="spin-hint"><span>↔</span> arraste para girar</div>
+
+            <!-- (SVG estilizado antigo, oculto) -->
+            <svg class="car" style="display:none" viewBox="0 0 620 260" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0"   stop-color="#3a3d42"/>
+                  <stop offset=".35" stop-color="#26282c"/>
+                  <stop offset=".55" stop-color="#191a1d"/>
+                  <stop offset="1"   stop-color="#0c0d0f"/>
+                </linearGradient>
+                <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0"  stop-color="#f4d58d" stop-opacity=".9"/>
+                  <stop offset="1"  stop-color="#f4d58d" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#4a5560"/>
+                  <stop offset="1" stop-color="#1b2026"/>
+                </linearGradient>
+                <radialGradient id="rim" cx=".5" cy=".5" r=".5">
+                  <stop offset="0"   stop-color="#2a2a2a"/>
+                  <stop offset=".6"  stop-color="#111"/>
+                  <stop offset=".72" stop-color="#f4d58d"/>
+                  <stop offset=".8"  stop-color="#a9772a"/>
+                  <stop offset="1"   stop-color="#0a0a0a"/>
+                </radialGradient>
+              </defs>
+
+              <!-- sombra sob o carro -->
+              <ellipse cx="310" cy="222" rx="250" ry="16" fill="#000" opacity=".55"/>
+
+              <!-- corpo -->
+              <path d="M40 168
+                       C 44 150, 60 143, 84 140
+                       L 150 133
+                       C 172 108, 205 92, 258 86
+                       L 372 84
+                       C 428 86, 470 100, 500 128
+                       L 556 140
+                       C 582 146, 596 156, 600 172
+                       C 601 182, 598 190, 586 192
+                       L 40 192
+                       C 32 190, 32 178, 40 168 Z"
+                    fill="url(#body)" stroke="#f4d58d" stroke-opacity=".35" stroke-width="1.2"/>
+
+              <!-- brilho superior (linha de cintura) -->
+              <path d="M150 133 C 205 96, 300 88, 372 88 C 440 90, 480 104, 500 128"
+                    fill="none" stroke="url(#shine)" stroke-width="3" opacity=".7"/>
+
+              <!-- vidros / greenhouse -->
+              <path d="M178 130
+                       C 198 106, 228 96, 268 94
+                       L 360 93
+                       C 404 95, 438 106, 462 128 Z"
+                    fill="url(#glass)" stroke="#0a0a0a" stroke-width="2"/>
+              <line x1="320" y1="94" x2="320" y2="130" stroke="#0a0a0a" stroke-width="4"/>
+
+              <!-- linha das portas -->
+              <path d="M120 175 L 512 175" stroke="#000" stroke-opacity=".5" stroke-width="1.5"/>
+              <path d="M320 132 L 320 174" stroke="#000" stroke-opacity=".4" stroke-width="1.5"/>
+              <path d="M235 150 L 235 174" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/>
+              <path d="M430 150 L 430 174" stroke="#000" stroke-opacity=".3" stroke-width="1.2"/>
+
+              <!-- maçanetas -->
+              <rect x="255" y="150" width="34" height="5" rx="2.5" fill="#f4d58d" opacity=".65"/>
+              <rect x="355" y="150" width="34" height="5" rx="2.5" fill="#f4d58d" opacity=".65"/>
+
+              <!-- farol e lanterna -->
+              <path d="M566 150 q22 4 30 16 l-30 2 Z" fill="#fff3d0" opacity=".9"/>
+              <path d="M44 168 q-8 6 -4 16 l24 -2 Z" fill="#c0392b" opacity=".85"/>
+
+              <!-- estrela Mercedes -->
+              <g transform="translate(590,168)">
+                <circle r="11" fill="none" stroke="#f4d58d" stroke-width="1.5"/>
+                <g stroke="#f4d58d" stroke-width="1.6">
+                  <line x1="0" y1="0" x2="0" y2="-9"/>
+                  <line x1="0" y1="0" x2="7.8" y2="4.5"/>
+                  <line x1="0" y1="0" x2="-7.8" y2="4.5"/>
+                </g>
+              </g>
+
+              <!-- rodas -->
+              <g>
+                <circle cx="165" cy="192" r="46" fill="#0a0a0a"/>
+                <circle cx="165" cy="192" r="42" fill="url(#rim)"/>
+                <circle cx="165" cy="192" r="12" fill="#1a1a1a" stroke="#f4d58d" stroke-width="1"/>
+                <g stroke="#c9a24a" stroke-width="2.5">
+                  <line x1="165" y1="192" x2="165" y2="156"/>
+                  <line x1="165" y1="192" x2="196" y2="210"/>
+                  <line x1="165" y1="192" x2="134" y2="210"/>
+                  <line x1="165" y1="192" x2="197" y2="174"/>
+                  <line x1="165" y1="192" x2="133" y2="174"/>
+                </g>
+              </g>
+              <g>
+                <circle cx="470" cy="192" r="46" fill="#0a0a0a"/>
+                <circle cx="470" cy="192" r="42" fill="url(#rim)"/>
+                <circle cx="470" cy="192" r="12" fill="#1a1a1a" stroke="#f4d58d" stroke-width="1"/>
+                <g stroke="#c9a24a" stroke-width="2.5">
+                  <line x1="470" y1="192" x2="470" y2="156"/>
+                  <line x1="470" y1="192" x2="501" y2="210"/>
+                  <line x1="470" y1="192" x2="439" y2="210"/>
+                  <line x1="470" y1="192" x2="502" y2="174"/>
+                  <line x1="470" y1="192" x2="438" y2="174"/>
+                </g>
+              </g>
+            </svg>
+          </div>
+
+          <!-- LEGENDA -->
+          <div class="caption">
+            <p class="eyebrow">Nossa Frota</p>
+            <h2 class="cap-title">BMW 530i</h2>
+            <p class="cap-model">Sedan Executivo · Série 5</p>
+            <p class="cap-text">
+              Presença, tecnologia e desempenho refinado em um sedan executivo.
+              Interior sob medida, condução silenciosa e a assinatura de sofisticação
+              da BMW para transportar você com a máxima distinção.
+            </p>
+            <ul class="specs">
+              <li><div class="spec-val">2.0 T</div><div class="spec-lbl">Motor Turbo</div></li>
+              <li><div class="spec-val">252 cv</div><div class="spec-lbl">Potência</div></li>
+              <li><div class="spec-val">5</div><div class="spec-lbl">Passageiros</div></li>
+              <li><div class="spec-val">8G</div><div class="spec-lbl">Transmissão</div></li>
+            </ul>
+              </div>
+              </div><!-- /reveal-grid -->
+            </div><!-- /car-slide 1 -->
+
+            <div class="car-slide">
+              <div class="reveal-grid">
+                <div class="car-stage car-stage-photo">
+                  <!-- Kia: vídeo cinematográfico (carro orbitando no piso reflexivo) -->
+                  <video class="car-video" data-src="kia.mp4" muted loop playsinline autoplay preload="none" disablepictureinpicture></video>
+                </div>
+                <div class="caption">
+                  <p class="eyebrow">Nossa Frota</p>
+                  <h2 class="cap-title">Kia Carnival</h2>
+                  <p class="cap-model">Minivan · Premium</p>
+                  <p class="cap-text">Espaço, conforto e sofisticação para grupos e famílias. Amplo interior premium, tecnologia de ponta e o requinte ideal para viagens executivas com até 8 lugares.</p>
+                  <ul class="specs">
+                    <li><div class="spec-val">3.5 V6</div><div class="spec-lbl">Motor</div></li>
+                    <li><div class="spec-val">290 cv</div><div class="spec-lbl">Potência</div></li>
+                    <li><div class="spec-val">8</div><div class="spec-lbl">Passageiros</div></li>
+                    <li><div class="spec-val">8G</div><div class="spec-lbl">Transmissão</div></li>
+                  </ul>
+                  <p class="model-credit">Modelo 3D: “2022 Kia Carnival” por
+                    <a href="https://sketchfab.com/3d-models/2022-kia-carnival-d7c438d0d2d64ce092e396fa802d7830" target="_blank" rel="noopener">tonielpro520</a>
+                    (Sketchfab, CC BY 4.0)</p>
+                </div>
+              </div>
+            </div><!-- /car-slide 2 (Kia Carnival) -->
+
+            <div class="car-slide">
+              <div class="reveal-grid">
+                <div class="car-stage car-stage-photo">
+                  <!-- Volvo XC90: vídeo cinematográfico (orbitando no piso reflexivo) -->
+                  <video class="car-video" data-src="volvo.mp4" muted loop playsinline autoplay preload="none" disablepictureinpicture></video>
+                </div>
+                <div class="caption">
+                  <p class="eyebrow">Nossa Frota</p>
+                  <h2 class="cap-title">Volvo XC90</h2>
+                  <p class="cap-model">SUV 7 lugares · Inscription</p>
+                  <p class="cap-text">Design escandinavo e presença imponente em um SUV amplo e sofisticado. Interior refinado, tecnologia de segurança líder e o conforto ideal para trajetos executivos em grupo, com estilo.</p>
+                  <ul class="specs">
+                    <li><div class="spec-val">2.0 T</div><div class="spec-lbl">Motor</div></li>
+                    <li><div class="spec-val">300 cv</div><div class="spec-lbl">Potência</div></li>
+                    <li><div class="spec-val">7</div><div class="spec-lbl">Passageiros</div></li>
+                    <li><div class="spec-val">8G</div><div class="spec-lbl">Transmissão</div></li>
+                  </ul>
+                </div>
+              </div>
+            </div><!-- /car-slide 3 (Volvo XC60) -->
+
+            <div class="car-slide">
+              <div class="reveal-grid">
+                <div class="car-stage car-stage-photo">
+                  <!-- Van executiva: vídeo cinematográfico (orbitando no piso reflexivo) -->
+                  <video class="car-video" data-src="van.mp4" muted loop playsinline autoplay preload="none" disablepictureinpicture></video>
+                </div>
+                <div class="caption">
+                  <p class="eyebrow">Nossa Frota</p>
+                  <h2 class="cap-title">Van Executiva</h2>
+                  <p class="cap-model">Transfer VIP · Grupos</p>
+                  <p class="cap-text">Espaço, conforto e privacidade para grupos e famílias. Amplo interior premium, poltronas reclináveis e o requinte ideal para traslados executivos com até 7 lugares.</p>
+                  <ul class="specs">
+                    <li><div class="spec-val">2.0 T</div><div class="spec-lbl">Motor</div></li>
+                    <li><div class="spec-val">190 cv</div><div class="spec-lbl">Potência</div></li>
+                    <li><div class="spec-val">7</div><div class="spec-lbl">Passageiros</div></li>
+                    <li><div class="spec-val">9G</div><div class="spec-lbl">Transmissão</div></li>
+                  </ul>
+                </div>
+              </div>
+            </div><!-- /car-slide 4 (Van) -->
+
+            <div class="car-slide">
+              <div class="reveal-grid">
+                <div class="car-stage car-stage-photo">
+                  <!-- Hyundai Azera: vídeo cinematográfico (orbitando no piso reflexivo) -->
+                  <video class="car-video" data-src="azera.mp4" muted loop playsinline autoplay preload="none" disablepictureinpicture></video>
+                </div>
+                <div class="caption">
+                  <p class="eyebrow">Nossa Frota</p>
+                  <h2 class="cap-title">Hyundai Azera</h2>
+                  <p class="cap-model">Sedan Executivo · Full</p>
+                  <p class="cap-text">Elegância discreta e conforto de primeira em um sedan executivo espaçoso. Interior premium, condução silenciosa e a suavidade ideal para traslados corporativos com distinção.</p>
+                  <ul class="specs">
+                    <li><div class="spec-val">3.5 V6</div><div class="spec-lbl">Motor</div></li>
+                    <li><div class="spec-val">270 cv</div><div class="spec-lbl">Potência</div></li>
+                    <li><div class="spec-val">5</div><div class="spec-lbl">Passageiros</div></li>
+                    <li><div class="spec-val">8G</div><div class="spec-lbl">Transmissão</div></li>
+                  </ul>
+                </div>
+              </div>
+            </div><!-- /car-slide 5 (Hyundai Azera) -->
+          </div><!-- /car-track -->
+          <div class="car-dots" id="carDots"></div>
+        </div><!-- /carousel -->
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ====== FRASE DE IMPACTO (entre a entrada e a do celular/PC) ====== -->
+  <section class="impact" id="manifesto">
+    <div class="impact-inner">
+      <p class="impact-kick">O padrão Safety Transfers</p>
+      <h2 class="impact-title">Seu tempo é precioso.<br><span>Sua segurança, inegociável.</span></h2>
+      <p class="impact-sub">Transporte executivo blindado, pontual e discreto — do embarque ao destino.</p>
+      <p class="impact-extra">Vá além do óbvio.</p>
+    </div>
+  </section>
+
+  <!-- ====== CLIENTES · faixa fina na divisa (manifesto → contato) ====== -->
+  <section class="clients" id="clientes">
+    <div class="cl-inner">
+      <p class="cl-eyebrow rv">Empresas que confiam na Safety Transfers</p>
+    </div>
+    <div class="mq" id="mqA"><div class="mq-track"></div></div>
+  </section>
+
+  <!-- ====== CONTATO · formulário ====== -->
+  <section class="contact" id="contato">
+    <div class="ct-wrap">
+      <div class="ct-copy">
+        <p class="ct-eyebrow rv">Contato</p>
+        <h2 class="ct-title rv rv-d1">Entre em contato conosco<br><span>e agende sua viagem.</span></h2>
+        <p class="ct-lead rv rv-d2">Atendimento personalizado para transfers executivos, traslados aeroportuários, eventos e demandas corporativas. Conte os detalhes e retornamos rapidamente.</p>
+        <a class="ct-mail" id="ctMailLink" href="#" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+          <span id="ctMailText"></span>
+        </a>
+      </div>
+
+      <form class="ct-form" id="ctForm" novalidate>
+        <div class="ct-field" id="fNome">
+          <label for="ctNome">Nome</label>
+          <input id="ctNome" name="nome" type="text" autocomplete="name" placeholder="Seu nome completo" required>
+        </div>
+
+        <div class="ct-row2">
+          <div class="ct-field" id="fEmail">
+            <label for="ctEmail">E-mail</label>
+            <input id="ctEmail" name="email" type="email" autocomplete="email" placeholder="voce@empresa.com" required>
+          </div>
+          <div class="ct-field" id="fTel">
+            <label for="ctTel">Telefone</label>
+            <input id="ctTel" name="telefone" type="tel" autocomplete="tel" placeholder="(11) 90000-0000">
+          </div>
+        </div>
+
+        <div class="ct-field" id="fMsg">
+          <label for="ctMsg">Detalhes da viagem</label>
+          <textarea id="ctMsg" name="mensagem" rows="4" placeholder="Data, horário, origem, destino e nº de passageiros"></textarea>
+        </div>
+
+        <p class="ct-err" id="ctErr" role="alert"></p>
+        <button type="submit" class="ct-btn">Agendar minha viagem</button>
+        <p class="ct-status" id="ctStatus" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ====== NOSSOS SERVIÇOS · STORYTELLING (vídeo controlado por scroll) ====== -->
+  <section class="route" id="servicos" style="height:640vh">
+    <div class="route-stage">
+      <canvas id="driveCanvas"></canvas>
+      <div class="stage-vignette"></div>
+      <div class="stage-scrim left"  id="scrimLeft"></div>
+      <div class="stage-scrim right" id="scrimRight"></div>
+
+      <!-- Cena 1 — Introdução -->
+      <div class="scene-intro" id="sceneIntro">
+        <p class="si-eyebrow">Safety Transfers</p>
+        <h1 class="si-title">Transformando viagens<span>em experiências inesquecíveis</span></h1>
+        <p class="si-desc">Na Safety Transfers, elevamos o transporte privado a um novo patamar, criando experiências sob medida para um público seleto que valoriza sofisticação, segurança e excelência. Atuamos nas principais capitais brasileiras — São Paulo e Rio de Janeiro — e em destinos internacionais exclusivos: EUA, Itália, França, Emirados Árabes Unidos, Catar e Chile, proporcionando trajetos incomparáveis.</p>
+        <p class="si-hint">Role para descobrir ↓</p>
+      </div>
+
+      <!-- Cenas 2–7 — serviços que acompanham o vídeo -->
+      <div class="scene-panels" id="scenePanels">
+        <article class="sp" data-a="0.05" data-b="0.18" data-side="left">
+          <span class="sp-kicker">Aeroporto</span>
+          <h3 class="sp-title">Transfer Aeroportuário Premium</h3>
+          <p class="sp-desc">Chegadas e partidas com recepção personalizada, assistência com bagagens e trajetos otimizados.</p>
+        </article>
+
+        <article class="sp" data-a="0.19" data-b="0.32" data-side="right">
+          <span class="sp-kicker">Sob Medida</span>
+          <h3 class="sp-title">Serviço de Luxo Personalizado</h3>
+          <p class="sp-desc">Transporte exclusivo e adaptado ao seu estilo de vida, garantindo conforto e sofisticação.</p>
+        </article>
+
+        <article class="sp" data-a="0.33" data-b="0.46" data-side="left">
+          <span class="sp-kicker">Corporativo &amp; Individual</span>
+          <h3 class="sp-title">Soluções Corporativas e Individuais</h3>
+          <p class="sp-desc">Serviços sob medida que atendem empresas e clientes individuais com excelência e exclusividade.</p>
+        </article>
+
+        <article class="sp" data-a="0.47" data-b="0.60" data-side="right">
+          <span class="sp-kicker">Eventos</span>
+          <h3 class="sp-title">Eventos Especiais</h3>
+          <p class="sp-desc">Soluções de transporte para casamentos, congressos e eventos especiais, com atenção a cada detalhe.</p>
+        </article>
+
+        <article class="sp" data-a="0.61" data-b="0.74" data-side="left">
+          <span class="sp-kicker">Executivo</span>
+          <h3 class="sp-title">Transfer Executivo</h3>
+          <p class="sp-desc">Serviço de transporte de alto padrão, com veículos de luxo e motoristas qualificados para uma experiência segura e pontual.</p>
+        </article>
+
+        <article class="sp" data-a="0.75" data-b="0.88" data-side="right">
+          <span class="sp-kicker">À Disposição</span>
+          <h3 class="sp-title">Serviço à Disposição</h3>
+          <p class="sp-desc">Veículos e motoristas exclusivos à sua disposição para atender compromissos diversos com flexibilidade.</p>
+        </article>
+      </div>
+
+      <!-- Cena final — CTA -->
+      <div class="scene-cta" id="sceneCta">
+        <p class="sc-eyebrow">Viaje com elegância</p>
+        <h2 class="sc-title">Sua próxima experiência Safety Transfers começa aqui</h2>
+        <a href="#reservar" class="sc-btn">Reservar Agora</a>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ====== A EXPERIÊNCIA (entre o hero e a frota) ====== -->
+  <section class="experience" id="experiencia">
+    <div class="exp-inner">
+      <p class="exp-eyebrow rv">Sobre Nós</p>
+      <h2 class="exp-title rv rv-d1">Mais que um traslado.<br><span>Um padrão de exclusividade.</span></h2>
+      <p class="exp-lead rv rv-d2">Cada detalhe é pensado para que o seu único trabalho seja chegar. Do embarque ao destino, uma operação silenciosa cuida de todo o resto.</p>
+      <div class="sn-rows">
+        <div class="sn-row img-right">
+          <div class="sn-copy">
+            <p class="sn-sub rv">Desde 2013.</p>
+            <p class="sn-p rv rv-d1">A <strong>Safety Transfers</strong> é especializada em transporte executivo premium, com sede em São Paulo e atuação no Brasil e no exterior. Fundada em 2013, tem como propósito oferecer uma experiência que combina <strong>segurança, conforto, pontualidade, discrição e excelência no atendimento</strong>.</p>
+          </div>
+          <div class="sn-media rv"><img src="frota/frota-lineup.jpg" alt="Frota executiva Safety Transfers" loading="lazy"></div>
+        </div>
+
+        <div class="sn-row img-left">
+          <div class="sn-media rv"><img src="frota/frota-van.jpg" alt="Van executiva Safety Transfers" loading="lazy"></div>
+          <div class="sn-copy">
+            <p class="sn-sub rv">Corporativo e particular.</p>
+            <p class="sn-p rv rv-d1">Com uma década de experiência, atendemos <strong>clientes corporativos e particulares</strong>, com soluções personalizadas — de transfers aeroportuários e viagens executivas a eventos e compromissos corporativos.</p>
+            <p class="sn-p rv rv-d1">Entre os principais serviços estão <strong>transfer executivo, transfer aeroportuário premium, transporte para eventos e serviço à disposição</strong>. Nossos veículos têm autorização para trafegar em determinados corredores e faixas preferenciais, tornando os deslocamentos em São Paulo mais eficientes.</p>
+          </div>
+        </div>
+
+        <div class="sn-row img-right">
+          <div class="sn-copy">
+            <p class="sn-sub rv">Frota e equipe.</p>
+            <p class="sn-p rv rv-d1">Contamos com <strong>veículos executivos, incluindo modelos blindados</strong>, além de motoristas qualificados e bilíngues, treinados em direção defensiva e protocolos de segurança.</p>
+            <p class="sn-p rv rv-d1">A operação utiliza tecnologia de monitoramento e acompanhamento dos trajetos, para proporcionar mais segurança e tranquilidade aos passageiros.</p>
+          </div>
+          <div class="sn-media rv"><img src="frota/frota-discovery.jpg" alt="Veículo blindado Safety Transfers" loading="lazy"></div>
+        </div>
+
+        <div class="sn-row img-left">
+          <div class="sn-media rv"><img src="frota/frota-vans.jpg" alt="Vans executivas Safety Transfers" loading="lazy"></div>
+          <div class="sn-copy">
+            <p class="sn-sub rv">Alcance global.</p>
+            <p class="sn-p rv rv-d1">Além de São Paulo, atendemos em diversas capitais brasileiras e em <strong>mais de 75 países</strong>, ampliando a capacidade de acompanhar clientes em viagens nacionais e internacionais.</p>
+            <p class="sn-p rv rv-d1">Mais do que transportar pessoas, buscamos oferecer <strong>uma experiência de mobilidade premium</strong>, na qual cada detalhe é pensado para garantir confiança, segurança e conforto durante todo o trajeto.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="exp-grid">
+
+        <article class="exp-card">
+          <span class="exp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <h3>Segurança absoluta</h3>
+          <p>Frota 100% blindada e motoristas treinados em direção defensiva e proteção executiva.</p>
+        </article>
+
+        <article class="exp-card">
+          <span class="exp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>
+          <h3>Pontualidade</h3>
+          <p>Rota planejada e monitoramento em tempo real. Você chega no horário — sempre.</p>
+        </article>
+
+        <article class="exp-card">
+          <span class="exp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg></span>
+          <h3>Discrição &amp; sigilo</h3>
+          <p>Confidencialidade em cada trajeto. O que acontece no carro, fica no carro.</p>
+        </article>
+
+        <article class="exp-card">
+          <span class="exp-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 21l-5 2.9 1-5.8L3.8 9.1l5.8-.8L12 3z"/></svg></span>
+          <h3>Conforto executivo</h3>
+          <p>Veículos premium impecáveis, clima e silêncio pensados para trabalhar ou descansar.</p>
+        </article>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ====== MALETA + RELÓGIO + ESCUDO · uma única experiência contínua ====== -->
+  <section class="punc" id="pontualidade" style="height:1650vh">
+    <div class="pc-sticky">
+      <!-- ===== FASE 0 · ENTRADA NO CARRO (frames do vídeo por scroll) ===== -->
+      <canvas class="sf-canvas" id="doorCanvas"></canvas>
+      <div class="sf-vig" id="sfVig"></div>
+      <div class="sf-scrim" id="sfScrim"></div>
+      <div class="sf-content" id="sfContent">
+        <p class="sf-kicker" id="sfKicker">Safety Transfers</p>
+        <h2 class="sf-h" id="sfH">Porque ir de <b>Safety</b></h2>
+        <p class="sf-desc" id="sfDesc">Soluções completas em mobilidade executiva para empresas, hotéis, aeroportos e eventos. Cada viagem é planejada para proporcionar conforto, discrição, pontualidade e segurança — transformando cada deslocamento em uma experiência premium.</p>
+        <div class="sf-pillars" id="sfPillars">
+          <div class="sf-pillar"><span>Segurança</span><p>Motoristas qualificados e viagens monitoradas do início ao fim.</p></div>
+          <div class="sf-pillar"><span>Exclusividade</span><p>Atendimento personalizado para clientes corporativos e VIP.</p></div>
+          <div class="sf-pillar"><span>Pontualidade</span><p>Rotas planejadas para cumprir cada compromisso no horário.</p></div>
+        </div>
+      </div>
+      <!-- ===== FASE 1 · RELÓGIO ===== -->
+      <div class="pc-watch" id="pcWatch">
+        <model-viewer id="watchModel" src="watch.glb" alt="Relógio de luxo — pontualidade"
+            loading="lazy" reveal="auto" interaction-prompt="none" disable-zoom disable-pan disable-tap
+            shadow-intensity="0.6" shadow-softness="1" exposure="1.15"
+            environment-image="env.hdr" tone-mapping="neutral"
+            camera-orbit="-20deg 82deg 105%" field-of-view="30deg"
+            min-camera-orbit="auto auto 40%" max-camera-orbit="auto auto 200%"></model-viewer>
+      </div>
+      <div class="pc-watch" id="sgShieldWrap" style="visibility:hidden">
+        <model-viewer id="shieldModel" src="shield.glb" alt="Escudo — segurança blindada"
+            loading="lazy" reveal="auto" interaction-prompt="none" disable-zoom disable-pan disable-tap
+            shadow-intensity="0.6" shadow-softness="1" exposure="1.15"
+            environment-image="env.hdr" tone-mapping="neutral"
+            camera-orbit="-20deg 82deg 105%" field-of-view="30deg"
+            min-camera-orbit="auto auto 40%" max-camera-orbit="auto auto 200%"></model-viewer>
+      </div>
+      <div class="pc-watch" id="mtWrap" style="visibility:hidden">
+        <img id="mtImg" src="motorista.webp" alt="Motorista executivo Safety Transfers">
+      </div>
+      <div class="pc-vig"></div>
+      <div class="pc-text">
+        <div class="pc-parts" id="pcParts">
+          <div class="pc-part side-r" data-i="0">
+            <p class="pc-kick">Safety Transfers</p>
+            <h2 class="pc-h">Pontualidade e Agilidade</h2>
+            <p class="pc-lead">O tempo é um dos seus maiores patrimônios.</p>
+          </div>
+          <div class="pc-part side-l" data-i="1">
+            <p class="pc-sub">Eficiência que respeita o seu tempo.</p>
+            <p class="pc-p">Na Safety Transfers, entendemos que a pontualidade é essencial para quem possui uma rotina dinâmica e compromissos importantes. Por isso, desenvolvemos uma operação focada em eficiência, planejamento e rapidez, garantindo que nossos clientes cheguem ao destino com tranquilidade e dentro do horário previsto.</p>
+          </div>
+          <div class="pc-part side-r" data-i="2">
+            <p class="pc-sub">Placa vermelha, caminho livre.</p>
+            <p class="pc-p">Nossa frota opera com placa vermelha, permitindo a utilização das faixas e corredores exclusivos autorizados pela legislação vigente. Essa característica proporciona deslocamentos mais rápidos, especialmente em grandes centros urbanos e horários de intenso fluxo, reduzindo significativamente o tempo de viagem.</p>
+          </div>
+          <div class="pc-part side-l" data-i="3">
+            <p class="pc-sub">Inteligência em cada rota.</p>
+            <p class="pc-p">Aliamos esse benefício a um sistema inteligente de monitoramento de trânsito em tempo real, planejamento estratégico de rotas e uma equipe operacional preparada para agir rapidamente diante de qualquer alteração no percurso. O resultado é uma experiência de mobilidade marcada pela eficiência, previsibilidade e confiança — ideal para executivos, transfers aeroportuários, eventos e compromissos corporativos.</p>
+          </div>
+          <div class="pc-part side-r" data-i="4">
+            <h3>Destaques</h3>
+            <ul class="pc-list">
+              <li>Veículos com placa vermelha.</li>
+              <li>Acesso às faixas e corredores permitidos por lei.</li>
+              <li>Planejamento inteligente de rotas.</li>
+              <li>Monitoramento do trânsito em tempo real.</li>
+              <li>Máxima pontualidade em cada atendimento.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="pc-parts" id="sgParts">
+          <div class="pc-part side-r" data-i="0">
+            <p class="pc-kick">Safety Transfers</p>
+            <h2 class="pc-h">Segurança sem concessões.</h2>
+          </div>
+          <div class="pc-part side-l" data-i="1">
+            <p class="pc-sub">Segurança como princípio.</p>
+            <p class="pc-p">Na Safety Transfers, segurança não é um diferencial, é o princípio que orienta cada operação. Nossa missão é garantir que cada passageiro viaje com total tranquilidade, independentemente do destino ou da complexidade do trajeto. Para isso, investimos continuamente em tecnologia, treinamento e veículos preparados para oferecer o mais alto nível de proteção.</p>
+          </div>
+          <div class="pc-part side-r" data-i="2">
+            <p class="pc-sub">Blindagem Nível IIIA.</p>
+            <p class="pc-p">Nossa frota é composta por veículos equipados com blindagem Nível IIIA, seguindo rigorosos padrões de qualidade e manutenção. Os vidros balísticos certificados, aliados à estrutura reforçada dos veículos, oferecem proteção sem comprometer o conforto, a elegância ou a experiência de viagem. Além disso, todas as viagens contam com monitoramento em tempo real, permitindo o acompanhamento da operação do início ao fim.</p>
+          </div>
+          <div class="pc-part side-l" data-i="3">
+            <p class="pc-sub">Motoristas de absoluta confiança.</p>
+            <p class="pc-p">Os motoristas da Safety Transfers são profissionais altamente qualificados, treinados em direção defensiva, condução preventiva e protocolos de segurança. Cada deslocamento é cuidadosamente planejado para proporcionar discrição, confiança e máxima proteção, atendendo às necessidades de executivos, autoridades, empresas e clientes que buscam um transporte realmente seguro.</p>
+          </div>
+        </div>
+        <div class="pc-parts" id="mtParts">
+          <div class="pc-part side-r" data-i="0">
+            <p class="pc-kick">Porque ir de Safety</p>
+            <h2 class="pc-h">Quem conduz faz a diferença.</h2>
+          </div>
+          <div class="pc-part side-l" data-i="1">
+            <p class="pc-sub">Motoristas de elite.</p>
+            <p class="pc-p">Profissionais altamente qualificados e bilíngues, treinados em direção defensiva, condução preventiva e protocolos de segurança — o rosto da confiança em cada viagem.</p>
+          </div>
+          <div class="pc-part side-r" data-i="2">
+            <p class="pc-sub">Discrição em cada trajeto.</p>
+            <p class="pc-p">Atendimento reservado e postura impecável para executivos, autoridades e clientes que exigem sigilo absoluto. O que acontece no carro, fica no carro.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== SOLUÇÕES COMPLETAS · mais um "porque", em 2 linhas alternadas ====== -->
+  <section class="solu" id="solucoes">
+    <div class="solu-inner">
+      <div class="solu-head">
+        <p class="solu-kick rv">Porque ir de Safety</p>
+        <h2 class="solu-h rv rv-d1">Soluções completas</h2>
+      </div>
+
+      <div class="sn-rows">
+        <div class="sn-row img-left">
+          <div class="sn-media rv"><img src="frota/solucoes-interior.jpg" alt="Interior executivo de van Safety Transfers" loading="lazy"></div>
+          <div class="sn-copy">
+            <p class="sn-sub rv">Muito além do transfer.</p>
+            <p class="sn-p rv rv-d1">Além de transfers, a Safety Transfers atende <strong>eventos, transporte corporativo, aeroportos, receptivo e viagens</strong> — sempre com veículos preparados e equipe dedicada.</p>
+          </div>
+        </div>
+
+        <div class="sn-row img-right">
+          <div class="sn-copy">
+            <p class="sn-sub rv">Mobilidade sob medida.</p>
+            <p class="sn-p rv rv-d1">Cada operação é desenhada a partir da sua necessidade, oferecendo <strong>uma solução personalizada de mobilidade</strong> — do compromisso pontual à agenda completa de uma delegação.</p>
+          </div>
+          <div class="sn-media rv rv-d1"><img src="frota/solucoes-eventos.jpg" alt="Van Safety Transfers em atendimento a evento" loading="lazy"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /* ---------- MENU: fundo ao rolar + burger mobile ---------- */
+    (function(){
+      const nav = document.getElementById('mainnav');
+      const burger = document.getElementById('navBurger');
+      const links = document.getElementById('navLinks');
+      if(!nav) return;
+      const onScroll = ()=> nav.classList.toggle('scrolled', window.scrollY > 40);
+      window.addEventListener('scroll', onScroll, {passive:true});
+      window.addEventListener('resize', onScroll);
+      onScroll();
+      if(burger) burger.addEventListener('click', ()=> nav.classList.toggle('open'));
+      if(links) links.querySelectorAll('a').forEach(a=> a.addEventListener('click', ()=> nav.classList.remove('open')));
+    })();
+
+    /* ---------- FROTA vira seção própria, depois da Experiência ---------- */
+    (function(){
+      const fleet = document.getElementById('revealContent');
+      const anchor = document.getElementById('experiencia') || document.getElementById('pontualidade');
+      if(fleet && anchor){ fleet.classList.add('fleet-loose'); anchor.after(fleet); }
+    })();
+
+    /* ---------- VISUALIZADOR 360° ---------- */
+    (function(){
+      const TOTAL = 8;
+      const spinImg = document.getElementById('spinImg');
+      const spin = document.getElementById('spin');
+      if(!spinImg) return;
+
+      // pré-carrega os frames
+      const frames = [];
+      for(let i=1;i<=TOTAL;i++){
+        const im = new Image();
+        im.src = 'c180-' + String(i).padStart(2,'0') + '.png';
+        frames.push(im);
+      }
+
+      let cur = 0;
+      const show = i => {
+        cur = ((i % TOTAL) + TOTAL) % TOTAL;
+        spinImg.src = frames[cur].src;
+      };
+
+      // auto-rotação (só roda quando a seção do carro está visível)
+      let auto = null;
+      const stopAuto = ()=>{ if(auto){ clearInterval(auto); auto=null; } };
+      const startAuto = ()=>{ if(!auto) auto = setInterval(()=>show(cur+1), 140); };
+
+      // liga/desliga o giro conforme o progresso do scroll (reveal aparece em p>0.55)
+      window.addEventListener('scroll', ()=>{
+        const total = scene.offsetHeight - window.innerHeight;
+        const p = total>0 ? window.scrollY/total : 0;
+        if(p > 0.55){ if(!dragging) startAuto(); } else stopAuto();
+      }, {passive:true});
+
+      // arrastar para girar
+      let dragging=false, lastX=0, acc=0;
+      const STEP = 22; // px por frame
+      const onDown = e =>{
+        dragging=true; stopAuto();
+        lastX = (e.touches?e.touches[0].clientX:e.clientX); acc=0;
+        e.preventDefault();
+      };
+      const onMove = e =>{
+        if(!dragging) return;
+        const x = (e.touches?e.touches[0].clientX:e.clientX);
+        acc += (x - lastX); lastX = x;
+        while(Math.abs(acc) >= STEP){
+          if(acc>0){ show(cur-1); acc-=STEP; }   // arrasta p/ direita -> gira um sentido
+          else     { show(cur+1); acc+=STEP; }
+        }
+      };
+      const onUp = ()=>{
+        if(!dragging) return;
+        dragging=false;
+        clearTimeout(window._spinResume);
+        window._spinResume = setTimeout(startAuto, 2500);
+      };
+
+      spin.addEventListener('mousedown', onDown);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+      spin.addEventListener('touchstart', onDown, {passive:false});
+      window.addEventListener('touchmove', onMove, {passive:false});
+      window.addEventListener('touchend', onUp);
+
+      // pausa a rotação quando a seção não está visível (economia)
+      document.addEventListener('visibilitychange', ()=>{ if(document.hidden) stopAuto(); else if(!dragging) startAuto(); });
+    })();
+
+    /* ---------- CARROS 3D: pinta a carroceria de preto ---------- */
+    /* car.glb = "Mercedes-Benz C-Class 2020" por ItsDiyor (Sketchfab, CC-BY). */
+    (function(){
+      // materiais de pintura de carroceria (Mercedes + Kia)
+      const PAINT = ['Paint_Color','Carro_Pintura','Carro_Pintura_1','xc90_paint','Car paint'];
+      const paintBlack = (mv)=>{
+        try{
+          mv.model.materials.forEach(m=>{
+            const pmr = m.pbrMetallicRoughness;
+            // pintura da carroceria -> preto metálico
+            if(PAINT.includes(m.name)){
+              pmr.setBaseColorFactor([0.02,0.02,0.025,1]);
+              pmr.setMetallicFactor(0.7);
+              pmr.setRoughnessFactor(0.12);
+            }
+            // faróis: refletor branco chapado -> cromado (reflete o ambiente, sem fundo branco)
+            const b = pmr.baseColorFactor;
+            if(/refletor|reflector|farol|lanterna/i.test(m.name) && b[0]>0.85 && b[1]>0.85 && b[2]>0.85){
+              pmr.setBaseColorFactor([0.8,0.8,0.82,1]);
+              pmr.setMetallicFactor(1);
+              pmr.setRoughnessFactor(0.18);
+            }
+          });
+        }catch(e){}
+      };
+      document.querySelectorAll('.car3d').forEach(mv=>{
+        if(mv.loaded && mv.model) paintBlack(mv);
+        mv.addEventListener('load', ()=>paintBlack(mv));
+      });
+    })();
+
+    /* ---------- CARROSSEL: setas + autoplay lento + pausa no hover ---------- */
+    (function(){
+      const track = document.getElementById('carTrack');
+      const carousel = document.getElementById('carousel');
+      if(!track || !carousel) return;
+      const slides = track.children.length;
+      const dotsWrap = document.getElementById('carDots');
+      let cur = 0, hovering = false;
+
+      // bolinhas
+      const dots = [];
+      for(let i=0;i<slides;i++){
+        const b = document.createElement('button');
+        b.addEventListener('click', ()=>go(i, true));
+        dotsWrap.appendChild(b); dots.push(b);
+      }
+
+      let onScreen = true;
+      function render(){
+        track.style.transform = 'translateX(' + (-cur*100) + '%)';
+        dots.forEach((d,i)=>d.classList.toggle('active', i===cur));
+        // só o carro visível E com o carrossel na tela gira (economia de WebGL)
+        const mvs = track.querySelectorAll('.car3d');
+        mvs.forEach((mv,i)=>{ if(i===cur && onScreen) mv.setAttribute('auto-rotate',''); else mv.removeAttribute('auto-rotate'); });
+        // só o vídeo do slide ativo (e carrossel visível) toca — economia de decoders
+        track.querySelectorAll('.car-video').forEach((v,i)=>{
+          if(i===cur && onScreen){ const pr=v.play(); if(pr&&pr.catch)pr.catch(()=>{}); } else { v.pause(); }
+        });
+      }
+      // pausa tudo quando o carrossel sai da viewport
+      new IntersectionObserver((es)=>{ onScreen = es[0].isIntersecting; render(); }, {threshold:0.15}).observe(carousel);
+      function go(i, manual){
+        cur = (i % slides + slides) % slides;
+        render();
+        if(manual) restart();
+      }
+      const next = ()=>go(cur+1);
+      const prev = ()=>go(cur-1);
+
+      document.getElementById('carNext').addEventListener('click', ()=>go(cur+1, true));
+      document.getElementById('carPrev').addEventListener('click', ()=>go(cur-1, true));
+
+      // autoplay lento (8s), pausa com o mouse em cima
+      let timer = null;
+      const DELAY = 8000;
+      function start(){ if(!timer) timer = setInterval(()=>{ if(!hovering) next(); }, DELAY); }
+      function restart(){ if(timer){ clearInterval(timer); timer=null; } start(); }
+      carousel.addEventListener('mouseenter', ()=>{ hovering = true; });
+      carousel.addEventListener('mouseleave', ()=>{ hovering = false; });
+
+      render();
+      start();
+    })();
+
+    /* ---------- ENTRAR NO CARRO -> 360° ESFÉRICO (model-viewer skybox) ---------- */
+    (function(){
+      const overlay = document.getElementById('interior');
+      const view = document.getElementById('interiorView');
+      const closeBtn = document.getElementById('interiorClose');
+      if(!overlay || !view) return;
+
+      function open(img){
+        // projeta a foto do interior do carro clicado como esfera 360°
+        view.setAttribute('skybox-image', img || 'interior360.jpg');
+        if(view.getAttribute('src') !== 'dot.glb'){ view.setAttribute('src','dot.glb'); }
+        overlay.classList.add('open');
+        document.documentElement.style.overflow = 'hidden';
+        // olha pra frente e reseta o giro
+        view.cameraOrbit = '0deg 90deg 2m';
+        view.fieldOfView = '75deg';
+        view.setAttribute('auto-rotate','');
+        view.setAttribute('auto-rotate-delay','2500');
+      }
+      function close(){
+        overlay.classList.remove('open');
+        document.documentElement.style.overflow = '';
+        // para de renderizar WebGL quando fechado (economia)
+        view.removeAttribute('auto-rotate');
+        view.removeAttribute('src');
+        view.removeAttribute('skybox-image');
+      }
+      closeBtn.addEventListener('click', close);
+      document.addEventListener('keydown', e=>{ if(e.key==='Escape') close(); });
+
+      // clique (não arrasto) em qualquer carro abre o panorama
+      document.querySelectorAll('.car3d').forEach(mv=>{
+        let px=0, py=0;
+        mv.addEventListener('pointerdown', e=>{ px=e.clientX; py=e.clientY; });
+        mv.addEventListener('click', e=>{
+          if(Math.abs(e.clientX-px) < 6 && Math.abs(e.clientY-py) < 6) open(mv.dataset.interior);
+        });
+      });
+    })();
+
+    /* (a cena 3D "Nossos Serviços" roda num módulo separado, ver <script type="module"> abaixo) */
+
+    /* ---------- RASTRO DOURADO (clean, só na tela branca) ---------- */
+    (function(){
+      const c = document.getElementById('trail');
+      if(!c) return;
+      const ctx = c.getContext('2d');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let w, h;
+      function resize(){
+        w = c.width = innerWidth * dpr;
+        h = c.height = innerHeight * dpr;
+        c.style.width = innerWidth + 'px';
+        c.style.height = innerHeight + 'px';
+      }
+      resize(); addEventListener('resize', resize);
+
+      const pts = [];              // pontos recentes (linha fina que afina/some)
+      let running = false;
+      addEventListener('mousemove', (e)=>{
+        // só desenha quando o cursor está sobre a área branca dos carros
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        if(!el || !el.closest('#revealContent')) return;
+        pts.push({ x:e.clientX*dpr, y:e.clientY*dpr, life:1 });
+        if(pts.length > 34) pts.shift();
+        if(!running){ running = true; requestAnimationFrame(loop); }
+      }, {passive:true});
+
+      function loop(){
+        ctx.clearRect(0,0,w,h);
+        for(let i=0;i<pts.length;i++) pts[i].life -= 0.05;
+        while(pts.length && pts[0].life <= 0) pts.shift();
+
+        if(pts.length > 1){
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          for(let i=1;i<pts.length;i++){
+            const p = pts[i], q = pts[i-1];
+            const a = Math.max(0, p.life);
+            const head = i / pts.length;           // 0=cauda, 1=ponta
+            ctx.strokeStyle = 'rgba(212,160,60,'+(a*0.9)+')';
+            ctx.lineWidth = (0.6 + 2.4*head) * dpr; // fina na cauda, um pouco maior na ponta
+            ctx.beginPath(); ctx.moveTo(q.x,q.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+          }
+          // ponta nítida
+          const t = pts[pts.length-1];
+          ctx.fillStyle = 'rgba(244,213,141,'+Math.max(0,t.life)+')';
+          ctx.beginPath(); ctx.arc(t.x, t.y, 1.8*dpr, 0, Math.PI*2); ctx.fill();
+        }
+        // continua só enquanto há rastro; ocioso = para (economia + não trava render)
+        if(pts.length > 0){ requestAnimationFrame(loop); }
+        else { running = false; ctx.clearRect(0,0,w,h); }
+      }
+    })();
+  </script>
+
+
+  <!-- ====== NOSSOS SERVIÇOS · STORYTELLING (sequência de frames HD por scroll) ====== -->
+  <script>
+    (function(){
+      const section = document.getElementById('servicos');
+      const canvas  = document.getElementById('driveCanvas');
+      const intro   = document.getElementById('sceneIntro');
+      const cta     = document.getElementById('sceneCta');
+      const scrimL  = document.getElementById('scrimLeft');
+      const scrimR  = document.getElementById('scrimRight');
+      const panels  = Array.prototype.slice.call(document.querySelectorAll('#scenePanels .sp'));
+      if(!section || !canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+
+      // grade da folha de sprites (deve bater com extrair-frames.html)
+      const COLS=12, ROWS=10, N=120, FW=960, FH=540;
+      const ANIM_OPACITY = 0.6;   // animação um pouco transparente (0 = some, 1 = cheia)
+      const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+      function presence(p,a,b){ if(p<=a||p>=b) return 0; const f=(b-a)*0.30; return clamp(Math.min((p-a)/f,(b-p)/f,1),0,1); }
+
+      const sheet = new Image();
+      let sheetReady=false, lastI=-1;
+      sheet.onload  = ()=>{ sheetReady=true; lastI=-1; kick(); };
+      sheet.onerror = ()=>{ console.warn('frames.jpg não encontrado — gere em /extrair-frames.html'); };
+      aposIntro(()=>{ sheet.src = 'frames.jpg'; });
+
+      const dpr = Math.min(window.devicePixelRatio||1, 2);
+      function resize(){ const w=canvas.clientWidth, h=canvas.clientHeight; if(!w||!h) return false;
+        if(canvas.width!==Math.round(w*dpr) || canvas.height!==Math.round(h*dpr)){ canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr); lastI=-1; } return true; }
+
+      function drawFrame(i){
+        if(!sheetReady) return;
+        const col=i%COLS, row=(i/COLS)|0, cw=canvas.width, ch=canvas.height;
+        const scale=Math.max(cw/FW, ch/FH), dw=FW*scale, dh=FH*scale, dx=(cw-dw)/2, dy=(ch-dh)/2;
+        ctx.globalCompositeOperation='source-over';
+        ctx.clearRect(0,0,cw,ch);                                     // transparente -> mostra o preto do fundo
+        ctx.globalAlpha=ANIM_OPACITY;                                 // animação um pouco transparente
+        ctx.drawImage(sheet, col*FW, row*FH, FW, FH, dx, dy, dw, dh);
+        ctx.globalAlpha=1;
+        // máscara radial: foco no centro (carro), bordas (fundo) somem no preto
+        ctx.globalCompositeOperation='destination-in';
+        const R=Math.max(cw,ch)*0.60, g=ctx.createRadialGradient(cw/2,ch/2,R*0.30, cw/2,ch/2,R);
+        g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=g; ctx.fillRect(0,0,cw,ch);
+        ctx.globalCompositeOperation='source-over';
+      }
+      function drawHint(){
+        const cw=canvas.width, ch=canvas.height;
+        ctx.fillStyle='#0b0c12'; ctx.fillRect(0,0,cw,ch);
+        ctx.fillStyle='#d9a441'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.font='600 '+(17*dpr)+'px Montserrat, Arial, sans-serif';
+        ctx.fillText('Gere os frames em  /extrair-frames.html', cw/2, ch/2 - 14*dpr);
+        ctx.fillStyle='#8a8f9a'; ctx.font=(13*dpr)+'px Montserrat, Arial, sans-serif';
+        ctx.fillText('e salve o frames.jpg nesta pasta', cw/2, ch/2 + 14*dpr);
+      }
+
+      let target=0, cur=0, running=false;
+      function readScroll(){ const len=section.offsetHeight-window.innerHeight;
+        target=clamp((window.scrollY-section.offsetTop)/(len||1), 0, 1); kick(); }
+
+      function frame(){
+        resize();
+        cur += (target - cur) * 0.10;
+
+        // frame correspondente ao progresso do scroll (sem seek → fluido, sem perda)
+        const i = clamp(Math.round(cur*(N-1)), 0, N-1);
+        if(sheetReady){ if(i!==lastI){ drawFrame(i); lastI=i; } }
+        else { drawHint(); }
+
+        // Cena 1 — intro
+        if(intro){ const iv=clamp(1-cur/0.06,0,1); intro.style.opacity=iv; intro.style.transform='translateY('+((1-iv)*-40)+'px)'; }
+
+        // Cenas 2–6 — painéis: fade + blur + slide; scrim do lado ativo
+        let lMax=0, rMax=0;
+        panels.forEach(el=>{
+          const a=parseFloat(el.dataset.a), b=parseFloat(el.dataset.b), side=el.dataset.side;
+          const pr=presence(cur,a,b), dir=(side==='left'?-1:1);
+          el.style.opacity=pr; el.style.filter='blur('+((1-pr)*12)+'px)'; el.style.setProperty('--slide', ((1-pr)*dir*40)+'px');
+          if(side==='left') lMax=Math.max(lMax,pr); else rMax=Math.max(rMax,pr);
+        });
+        if(scrimL) scrimL.style.opacity=lMax;
+        if(scrimR) scrimR.style.opacity=rMax;
+
+        // Cena 7 — CTA
+        if(cta){ const cv=clamp((cur-0.90)/0.06,0,1); cta.style.opacity=cv; cta.style.pointerEvents=cv>0.5?'auto':'none'; }
+
+        if(Math.abs(target-cur) > 0.0006){ requestAnimationFrame(frame); } else { running=false; }
+      }
+      function kick(){ if(!running){ running=true; requestAnimationFrame(frame); } }
+
+      window.addEventListener('scroll', readScroll, {passive:true});
+      window.addEventListener('resize', ()=>{ lastI=-1; readScroll(); });
+      readScroll();
+    })();
+  </script>
+
+  <!-- ====== MALETA + RELÓGIO + ESCUDO · driver único de 3 fases (sem quebra) ====== -->
+  <script>
+    (function(){
+      const sec=document.getElementById('pontualidade'); if(!sec) return;
+      const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+      const seg=(p,a,b)=>clamp((p-a)/(b-a),0,1);
+      const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+      const mix=(a,b,t)=>Math.round(a+(b-a)*t);
+
+      // --- FASE 0: entrada no carro (frames do vídeo, raspados pelo scroll) ---
+      const DC={COLS:10,ROWS:6,N:60,FW:1280,FH:720};
+      const cv=document.getElementById('doorCanvas');
+      const cx=cv?cv.getContext('2d',{alpha:false}):null;
+      const bc={ kicker:document.getElementById('sfKicker'), h:document.getElementById('sfH'),
+                 desc:document.getElementById('sfDesc'), pillars:document.getElementById('sfPillars'),
+                 scrim:document.getElementById('sfScrim'), vig:document.getElementById('sfVig') };
+      // desenho híbrido: começa direto da folha e vai trocando por ImageBitmaps
+      // (bitmap = custo constante ~0ms; a folha inteira dá picos de upload de textura)
+      const frames=new Array(DC.N); let folha=null, ultimoDesenho=-1;
+      if(cx){
+        cx.imageSmoothingEnabled=true; cx.imageSmoothingQuality='high';
+        // só começa depois do preloader: durante a intro a thread fica livre
+        const iniciar=async()=>{
+          try{
+            const img=new Image(); img.decoding='async'; img.src='door.jpg';
+            await img.decode();
+            folha=img; ultimoDesenho=-1; kick();      // já dá pra desenhar
+            for(let i=0;i<DC.N;i++){                  // fatia em segundo plano, sem travar
+              frames[i]=await createImageBitmap(img,(i%DC.COLS)*DC.FW,((i/DC.COLS)|0)*DC.FH,DC.FW,DC.FH);
+              if((i&7)===7) await new Promise(r=>setTimeout(r,0));   // devolve o controle ao navegador
+            }
+            folha=null;   // fatiamento concluído: solta a folha grande da memória
+          }catch(e){ console.warn('frames do vídeo:',e); }
+        };
+        aposIntro(iniciar);
+      }
+      const dpr=Math.min(window.devicePixelRatio||1,2);
+      function ajustaCanvas(){
+        const w=cv.clientWidth,h=cv.clientHeight; if(!w||!h) return false;
+        if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){
+          cv.width=Math.round(w*dpr); cv.height=Math.round(h*dpr); ultimoDesenho=-1;
+        }
+        return true;
+      }
+      function desenhaFrame(i,zoom){
+        if(!ajustaCanvas()) return;
+        const chave=i*1000+Math.round(zoom*100);
+        if(chave===ultimoDesenho) return;             // nada mudou: não redesenha
+        const cw=cv.width, ch=cv.height;
+        const s=Math.max(cw/DC.FW,ch/DC.FH)*zoom, dw=DC.FW*s, dh=DC.FH*s;
+        const dx=(cw-dw)/2, dy=(ch-dh)/2;
+        const bmp=frames[i];
+        if(bmp) cx.drawImage(bmp,dx,dy,dw,dh);
+        else if(folha) cx.drawImage(folha,(i%DC.COLS)*DC.FW,((i/DC.COLS)|0)*DC.FH,DC.FW,DC.FH,dx,dy,dw,dh);
+        else return;
+        ultimoDesenho=chave;
+      }
+      function show(el,pr,dist){ el.style.opacity=pr; el.style.transform='translateY('+((1-pr)*(dist||24))+'px) scale('+(.96+pr*.04)+')'; }
+      function runCase(p, vis){
+        if(!cx) return;
+        if(vis<=0.01){ cv.style.visibility='hidden'; bc.vig.style.opacity=0; bc.scrim.style.opacity=0;
+          [bc.kicker,bc.h,bc.desc,bc.pillars].forEach(e=>e.style.opacity=0); return; }
+        cv.style.visibility='visible'; cv.style.opacity=vis;
+        const portal=ease(seg(p,.88,1));               // leve push-in ao entrar
+        const i=Math.round(clamp(p,0,1)*(DC.N-1));
+        desenhaFrame(i, 1+portal*0.14);
+        const t35=ease(seg(p,.10,.24)), t60=ease(seg(p,.26,.38)), t80=ease(seg(p,.40,.52));
+        const sai=ease(seg(p,.60,.76));
+        const v=vis*(1-sai);
+        show(bc.kicker,t35*v,18); show(bc.h,t35*v,30); show(bc.desc,t60*v,26); show(bc.pillars,t80*v,26);
+        bc.scrim.style.opacity=t35*0.85*v;
+        bc.vig.style.opacity=vis*0.9;
+      }
+
+      // --- FASES 1/2: relógio e escudo (zigue-zague) ---
+      function makePhase(wrapId, modelId, partsId){
+        const partsWrap=document.getElementById(partsId);
+        const parts=Array.prototype.slice.call(partsWrap.querySelectorAll('.pc-part'));
+        return { wrap:document.getElementById(wrapId), mv:modelId?document.getElementById(modelId):null,
+                 partsWrap, parts, N:parts.length, span:1/parts.length };
+      }
+      const A=makePhase('pcWatch','watchModel','pcParts');       // relógio
+      const B=makePhase('sgShieldWrap','shieldModel','sgParts'); // escudo
+      const C=makePhase('mtWrap',null,'mtParts');                // motorista (imagem)
+      function runPhase(ph, p, vis){
+        const W=window.innerWidth, H=window.innerHeight;
+        const mobile = W<=820;
+        const sideOf=i=>(i%2===0?-1:1);
+        const fi=clamp(p/ph.span-0.5,0,ph.N-1), i0=Math.floor(fi), i1=Math.min(ph.N-1,i0+1), tt=fi-i0;
+        const sway=sideOf(i0)*(1-tt)+sideOf(i1)*tt;
+        const wy=p*H*0.30;
+        ph.wrap.style.transform = mobile ? 'translateY(0)' : ('translateX('+(sway*W*0.24)+'px) translateY('+wy+'px)');
+        ph.wrap.style.opacity=vis;
+        ph.partsWrap.style.transform = mobile ? 'none' : ('translateY('+wy+'px)');
+        if(ph.mv) ph.mv.cameraOrbit=(-20+p*640).toFixed(1)+'deg 82deg 105%';
+        const lead=ph.span*0.32;
+        ph.parts.forEach((el,i)=>{
+          const a=i*ph.span, b=(i+1)*ph.span;
+          const en=ease(seg(p,a-lead,a)), ex=ease(seg(p,b-lead,b));
+          const dir=el.classList.contains('side-l')?-1:1;
+          el.style.opacity=vis*en*(1-ex);
+          el.style.transform = mobile ? 'none' : ('translateY(-50%) translateX('+(dir*((1-en)*170) - dir*(ex*190))+'px)');
+        });
+      }
+
+      // fronteiras (0..1): carro [0,b0] · relógio [b0,b1] · escudo [b1,b2] · motorista [b2,1]
+      const b0=0.15, b1=0.45, b2=0.72;
+      let target=0,cur=0,run=false;
+      function read(){ const len=sec.offsetHeight-window.innerHeight;
+        target=clamp((window.scrollY-sec.offsetTop)/(len||1),0,1); kick(); }
+      function frame(){
+        cur+=(target-cur)*.18; const p=cur;   // resposta mais rápida ao scroll (menos arrasto)
+        const pcase=clamp(p/b0,0,1);
+        const pa=clamp((p-b0)/(b1-b0),0,1);
+        const pb=clamp((p-b1)/(b2-b1),0,1);
+        const pc=clamp((p-b2)/(1-b2),0,1);
+        const cCA=seg(p, b0-0.03, b0+0.03);   // carro -> relógio
+        const cAB=seg(p, b1-0.04, b1+0.04);   // relógio -> escudo
+        const cBC=seg(p, b2-0.04, b2+0.04);   // escudo -> motorista
+        const caseVis=1-cCA, watchVis=cCA*(1-cAB), shieldVis=cAB*(1-cBC), driverVis=cBC;
+
+        runCase(pcase, caseVis);
+        runPhase(A, pa, watchVis);
+        runPhase(B, pb, shieldVis);
+        runPhase(C, pc, driverVis);
+        A.wrap.style.visibility = watchVis>0 ? 'visible' : 'hidden';
+        B.wrap.style.visibility = shieldVis>0 ? 'visible' : 'hidden';
+        C.wrap.style.visibility = driverVis>0 ? 'visible' : 'hidden';
+
+        // degradê do fundo: ESCURO (maleta) -> BRANCO (relógio) -> PRETO (escudo)
+        let tr=mix(23,255,cCA), tg=mix(22,251,cCA), tb=mix(31,244,cCA);
+        let er=mix(0,242,cCA),  eg=mix(0,235,cCA),  eb=mix(0,219,cCA);
+        tr=mix(tr,12,cAB); tg=mix(tg,11,cAB); tb=mix(tb,16,cAB);
+        er=mix(er,0,cAB);  eg=mix(eg,0,cAB);  eb=mix(eb,0,cAB);
+        sec.style.background='radial-gradient(120% 70% at 50% 8%, rgb('+tr+','+tg+','+tb+') 0%, rgb('+er+','+eg+','+eb+') 100%)';
+        sec.classList.toggle('phase-dark', p>b1);   // caixa branca só na fase do escudo
+
+        if(Math.abs(target-cur)>.001) requestAnimationFrame(frame); else run=false;
+      }
+      function kick(){ if(!run){ run=true; requestAnimationFrame(frame); } }
+      window.addEventListener('scroll',read,{passive:true});
+      window.addEventListener('resize',read);
+      A.mv.addEventListener('load',read); B.mv.addEventListener('load',read);
+      document.getElementById('mtImg').addEventListener('load',read); read();
+    })();
+  </script>
+
+  <!-- Sincroniza a VOLTA dos vídeos: todos levam o mesmo tempo (desacelera os mais rápidos) -->
+  <script>
+    (function(){
+      const vids = Array.prototype.slice.call(document.querySelectorAll('.car-video'));
+      if(!vids.length) return;
+      function sync(){
+        // cada vídeo = 1 volta (use data-orbits="N" se algum girar N voltas)
+        const rots = vids.map(v => (v.duration||0) / (parseFloat(v.dataset.orbits)||1));
+        if(rots.some(r => !r || !isFinite(r))) return;   // espera todos os metadados
+        const slowest = Math.max.apply(null, rots);       // volta mais demorada = referência
+        vids.forEach((v,i) => { v.playbackRate = Math.max(0.1, rots[i] / slowest); }); // só desacelera (≤1)
+      }
+      vids.forEach(v => { v.addEventListener('loadedmetadata', sync); if(v.readyState >= 1) sync(); });
+      // retry: garante o ajuste mesmo se algum metadado atrasar
+      const t = setInterval(()=>{ sync(); if(vids.every(v=>v.readyState>=1)) clearInterval(t); }, 500);
+      setTimeout(()=>clearInterval(t), 15000);
+    })();
+  </script>
+
+  <!-- ====== LOGO da capa · tilt 3D no mouse (com lerp) ====== -->
+  <script>
+    (function(){
+      const left=document.querySelector('.hero-left'), logo=document.querySelector('.brand-logo');
+      if(!left||!logo) return;
+      if(window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+      let trx=0,try_=0,crx=0,cry=0,run=false;
+      function frame(){
+        crx+=(trx-crx)*.08; cry+=(try_-cry)*.08;
+        logo.style.transform='perspective(1000px) rotateX('+crx.toFixed(2)+'deg) rotateY('+cry.toFixed(2)+'deg)';
+        if(Math.abs(trx-crx)+Math.abs(try_-cry)>.03) requestAnimationFrame(frame); else run=false;
+      }
+      function kick(){ if(!run){ run=true; requestAnimationFrame(frame); } }
+      left.addEventListener('mousemove',(e)=>{
+        const r=left.getBoundingClientRect();
+        const mx=(e.clientX-r.left)/r.width-.5, my=(e.clientY-r.top)/r.height-.5;
+        try_=mx*22; trx=-my*18; kick();       // tilt amplo pra sensação 3D
+      });
+      left.addEventListener('mouseleave',()=>{ trx=0;try_=0; kick(); });
+    })();
+  </script>
+
+  <!-- ====== animação das tipografias: revela ao entrar na tela ====== -->
+  <script>
+    (function(){
+      const alvos=document.querySelectorAll('.rv');
+      if(!alvos.length) return;
+      if(!('IntersectionObserver' in window)){ alvos.forEach(e=>e.classList.add('in')); return; }
+      const io=new IntersectionObserver((es)=>{
+        es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+      },{threshold:.18, rootMargin:'0px 0px -8% 0px'});
+      alvos.forEach(e=>io.observe(e));
+    })();
+  </script>
+
+  <!-- ====== entradas ao aparecer na viewport (app showcase + capa 2 caindo de cima) ====== -->
+  <script>
+    (function(){
+      const targets=[['manifesto',.3]].map(([id,t])=>[document.getElementById(id),t]).filter(([e])=>e);
+      if(!targets.length) return;
+      if(!('IntersectionObserver' in window)){ targets.forEach(([e])=>e.classList.add('in')); return; }
+      targets.forEach(([el,th])=>{
+        const io=new IntersectionObserver((es)=>{es.forEach(e=>{ if(e.isIntersecting){ el.classList.add('in'); io.disconnect(); } });},{threshold:th});
+        io.observe(el);
+      });
+    })();
+  </script>
+
+  <!-- ====== CLIENTES · carrossel de logos (marquee infinito) ====== -->
+  <script>
+    (function(){
+      // logos das empresas atendidas (pasta logos/) — já tratados em cinza
+      const LOGOS = [
+        {src:'rimini.png',      alt:'Rimini Street'},
+        {src:'siemens.png',     alt:'Siemens'},
+        {src:'pearson.png',     alt:'Pearson'},
+        {src:'knight.png',      alt:'Knight'},
+        {src:'gbterminais.png', alt:'GB Terminais'}
+      ];
+      const sec=document.getElementById('clientes'); if(!sec) return;
+      const track=document.querySelector('#mqA .mq-track');
+      if(!LOGOS.length || !track){ sec.style.display='none'; return; }
+      function item(o){
+        const d=document.createElement('div'); d.className='cl-item';
+        const i=document.createElement('img'); i.src='logos/'+o.src; i.alt=o.alt;
+        i.onerror=()=>d.remove();
+        d.appendChild(i); return d;
+      }
+      const VEL = 55;   // px por segundo
+      function build(){
+        track.style.animation='none';
+        track.innerHTML='';
+        // 1) repete o conjunto até a "unidade" cobrir a largura da tela (senão sobra buraco)
+        let voltas=0;
+        do{ LOGOS.forEach(o=>track.appendChild(item(o))); voltas++; }
+        while(track.scrollWidth < sec.clientWidth && voltas < 20);
+        const unidade = track.scrollWidth;
+        // 2) duplica a unidade -> o loop de -50% fecha sem emenda
+        Array.from(track.children).forEach(n=>track.appendChild(n.cloneNode(true)));
+        // 3) velocidade constante, independente de quantas repetições
+        track.style.animation='mqLeft '+(unidade/VEL).toFixed(1)+'s linear infinite';
+      }
+      build();
+      let t; window.addEventListener('resize',()=>{ clearTimeout(t); t=setTimeout(build,200); });
+    })();
+  </script>
+
+  <!-- ====== MOTORISTA · recorte 3D (entrada + tilt no mouse + parallax no scroll) ====== -->
+
+  <!-- ====== CONTATO · validação + envio ====== -->
+  <script>
+    (function(){
+      /* >>> COLOQUE AQUI O E-MAIL DE CONTATO DA EMPRESA <<< */
+      const EMAIL_CONTATO = '';
+
+      const form=document.getElementById('ctForm'); if(!form) return;
+      const err=document.getElementById('ctErr'), status=document.getElementById('ctStatus');
+      const link=document.getElementById('ctMailLink'), linkTxt=document.getElementById('ctMailText');
+
+      // mostra o e-mail na seção só se estiver configurado
+      if(EMAIL_CONTATO){
+        link.href='mailto:'+EMAIL_CONTATO; linkTxt.textContent=EMAIL_CONTATO; link.hidden=false;
+      }
+
+      const val=id=>document.getElementById(id).value.trim();
+      const mark=(fieldId,bad)=>document.getElementById(fieldId).classList.toggle('invalid',bad);
+      const emailOk=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+
+      form.addEventListener('submit',function(e){
+        e.preventDefault();
+        const nome=val('ctNome'), email=val('ctEmail'), tel=val('ctTel'), msg=val('ctMsg');
+        const semNome=!nome, emailRuim=!emailOk(email);
+        mark('fNome',semNome); mark('fEmail',emailRuim);
+
+        if(semNome||emailRuim){
+          err.textContent = semNome ? 'Informe seu nome para continuarmos.' : 'Informe um e-mail válido (ex.: voce@empresa.com).';
+          document.getElementById(semNome?'ctNome':'ctEmail').focus();
+          status.textContent=''; return;
+        }
+        err.textContent='';
+
+        if(!EMAIL_CONTATO){
+          status.textContent='Formulário pronto — falta configurar o e-mail de destino.';
+          return;
+        }
+
+        const corpo =
+          'Nome: '+nome+'\n'+
+          'E-mail: '+email+'\n'+
+          'Telefone: '+(tel||'não informado')+'\n\n'+
+          'Detalhes da viagem:\n'+(msg||'não informado');
+        window.location.href='mailto:'+EMAIL_CONTATO+
+          '?subject='+encodeURIComponent('Agendamento de viagem — '+nome)+
+          '&body='+encodeURIComponent(corpo);
+        status.textContent='Abrindo seu aplicativo de e-mail…';
+      });
+
+      // limpa o erro do campo assim que o usuário corrige
+      ['ctNome','ctEmail'].forEach(id=>{
+        document.getElementById(id).addEventListener('input',()=>{
+          mark(id==='ctNome'?'fNome':'fEmail',false); err.textContent='';
+        });
+      });
+    })();
+  </script>
+
+  <script>
+    // vídeos da frota: só baixam quando chegam perto da tela (~58 MB fora do carregamento inicial)
+    (function(){
+      const vids=document.querySelectorAll('video[data-src]'); if(!vids.length) return;
+      const io=new IntersectionObserver((es)=>{es.forEach(e=>{ if(!e.isIntersecting) return;
+        const v=e.target; v.src=v.dataset.src; delete v.dataset.src; v.play().catch(()=>{}); io.unobserve(v); });},
+        {rootMargin:'400px 0px'});
+      vids.forEach(v=>io.observe(v));
+    })();
+  </script>
+</body>
+</html>

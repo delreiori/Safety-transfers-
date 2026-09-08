@@ -1,0 +1,10 @@
+# backups e arquivos de trabalho
+*.bak
+*.bak[0-9]
+*.orig.*
+index.html.bak*
+
+# sistema
+Thumbs.db
+desktop.ini
+.DS_Store
